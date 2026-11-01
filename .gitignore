@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+data/
+.trigger/
+supabase/.temp/
+*.log
+.DS_Store
+
+config/resume.md

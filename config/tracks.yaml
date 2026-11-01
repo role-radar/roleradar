@@ -1,0 +1,85 @@
+# Role tracks. Regexes are case-insensitive, matched against the job title.
+# mode: active = send matches to Telegram; watch = collect + weekly digest only; off = ignore.
+# Edit here for the file store; for Supabase run `npm run sync:config`.
+defaults:
+  remoteOk: true
+  scoreThreshold: 6
+  # Case-insensitive substrings. Empty list = any location. Remote postings pass when remoteOk.
+  locations:
+    - "United States"
+    - "USA"
+    - "US"
+    - "New York"
+    - "NY"
+    - "Brooklyn"
+    - "Florida"
+    - "Tampa"
+    - "St. Petersburg"
+    - "Miami"
+    - "Jacksonville"
+    - "Texas"
+    - "Houston"
+    - "California"
+    - "San Diego"
+    - "Los Angeles"
+    - "Remote"
+  # Drop anywhere: non-US and clearly off-profile.
+  excludeRegex:
+    - "\\b(intern|internship|new grad|graduate|apprentice)\\b"
+    - "\\b(director|vp|vice president|head of|chief)\\b"
+    - "\\b(staff|principal|distinguished)\\b"
+    - "\\b(canada|toronto|vancouver|london|uk|ireland|dublin|berlin|germany|paris|france|india|bangalore|bengaluru|hyderabad|pune|poland|warsaw|lisbon|portugal|spain|madrid|barcelona|amsterdam|netherlands|sydney|australia|singapore|japan|tokyo|brazil|mexico|colombia|argentina|israel|tel aviv|philippines|manila)\\b"
+
+tracks:
+  implementation:
+    mode: active
+    titleRegex:
+      - "\\bimplementation\\b"
+      - "\\bsolutions? (consultant|engineer|architect|specialist)\\b"
+      - "\\bonboarding (engineer|specialist|manager|consultant)\\b"
+      - "\\btechnical account manager\\b"
+      - "\\b(customer|client) (solutions|engineering|integration)s?\\b"
+      - "\\bintegrations? (engineer|specialist|consultant)\\b"
+      - "\\bprofessional services (engineer|consultant)\\b"
+      - "\\bdeployment (engineer|specialist)\\b"
+      - "\\bforward deployed\\b"
+    excludeRegex:
+      - "\\bsales (engineer|development)\\b"
+      - "\\bpre-?sales\\b"
+
+  support-l3:
+    mode: active
+    titleRegex:
+      - "\\btechnical support engineer\\b"
+      - "\\b(enterprise|premium|escalation|tier ?[23]|l[23]) support\\b"
+      - "\\bsupport engineer\\b"
+      - "\\bsystems? engineer\\b"
+      - "\\bapplication support\\b"
+      - "\\bproduction support\\b"
+      - "\\bsite reliability\\b"
+      - "\\bmiddleware\\b"
+    excludeRegex:
+      - "\\bcustomer support (specialist|representative|agent)\\b"
+      - "\\bhelp ?desk\\b"
+      - "\\bsenior (staff|principal)\\b"
+
+  tpm:
+    mode: active
+    titleRegex:
+      - "\\btechnical (project|program|delivery) manager\\b"
+      - "\\bimplementation (project|program) manager\\b"
+      - "\\bdelivery (lead|manager)\\b"
+    excludeRegex:
+      - "\\bconstruction\\b"
+      - "\\bhardware\\b"
+
+  swe:
+    mode: watch
+    titleRegex:
+      - "\\bsoftware engineer\\b"
+      - "\\bsoftware developer\\b"
+      - "\\b(frontend|front-end|front end) (engineer|developer)\\b"
+      - "\\bfull[- ]?stack (engineer|developer)\\b"
+    excludeRegex:
+      - "\\bsenior\\b"
+      - "\\b(ml|machine learning|ios|android|embedded|firmware|compiler|kernel|graphics)\\b"

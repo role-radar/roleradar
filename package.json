@@ -1,0 +1,31 @@
+{
+  "name": "job-monitor",
+  "version": "1.0.0",
+  "description": "Watches company ATS boards (Greenhouse, Lever, Ashby), scores new postings against your resume and pushes matches to Telegram",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "cli": "tsx src/cli.ts",
+    "poll": "tsx src/cli.ts poll",
+    "probe": "tsx src/cli.ts probe",
+    "bot": "tsx src/cli.ts bot",
+    "typecheck": "tsc --noEmit",
+    "sync:config": "tsx src/cli.ts sync:config"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "private": "true",
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.118.0",
+    "@trigger.dev/sdk": "^4.8.3",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  }
+}

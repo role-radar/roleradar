@@ -1,0 +1,27 @@
+# Seed list. `ats` + `slug` are verified by `npm run probe` (unknown => skipped).
+# Sources: relocation-us/research/2026-10-25_job-search-cities.md, verified postings 2026-10-25.
+# Slugs marked `?` are guesses to be confirmed by the probe script.
+companies:
+  # --- verified ATS URLs from the research note ---
+  - { name: "Softdocs", ats: lever, slug: softdocs }
+  - { name: "Boulevard", ats: greenhouse, slug: boulevard }
+  - { name: "Mitek Systems", ats: lever, slug: miteksystems-2 }
+  - { name: "Agiloft", ats: lever, slug: agiloft }
+  - { name: "Cloudflare", ats: greenhouse, slug: cloudflare }
+  - { name: "6sense", ats: greenhouse, slug: 6sense }
+  - { name: "Pigment", ats: lever, slug: pigment }
+  - { name: "Tremendous", ats: ashby, slug: tremendous }
+  - { name: "Paperless Parts", ats: greenhouse, slug: paperlessparts }
+  - { name: "RF-SMART", ats: greenhouse, slug: rfsmart }
+  # --- found by `npm run probe` on 2026-11-01 ---
+  - { name: "BigID", ats: greenhouse, slug: bigid }
+  - { name: "Ramp", ats: ashby, slug: ramp }
+  - { name: "Planhat", ats: ashby, slug: planhat }
+  - { name: "Commure", ats: ashby, slug: commure }
+  - { name: "HighRadius", ats: greenhouse, slug: highradius }
+  - { name: "Shield AI", ats: ashby, slug: shieldai }
+  - { name: "Platform Science", ats: greenhouse, slug: platformscience }
+  - { name: "Kaseya", ats: greenhouse, slug: kaseya }
+  - { name: "Quorum (verify: ashby/quorum, 6 jobs, may be a different Quorum)", ats: ashby, slug: quorum, active: false }
+  # --- not on Greenhouse/Lever/Ashby (probe 2026-11-01): Rapid7, Malwarebytes, Vic.ai (cowboy.vc board),
+  #     Riverside Insights, Dynasty Financial Partners. Likely Workday/other; backlog. ---

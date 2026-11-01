@@ -1,0 +1,127 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import type { Company, Job, Match, PollRun, RawJob, Track } from "../types.js";
+import type { MatchRow, Store, UpsertResult } from "./types.js";
+import { ROOT, loadCompaniesFile, loadTracksFile } from "../config.js";
+
+interface State {
+  companies: Company[];
+  jobs: Job[];
+  matches: (Match & { id: string; sentAt: string | null; telegramMessageId: number | null })[];
+  runs: PollRun[];
+}
+
+/** JSON-file store for local development. Not for concurrent writers. */
+export class FileStore implements Store {
+  private state: State;
+  constructor(private file = resolve(ROOT, "data/state.json")) {
+    mkdirSync(resolve(file, ".."), { recursive: true });
+    this.state = existsSync(file)
+      ? (JSON.parse(readFileSync(file, "utf8")) as State)
+      : { companies: [], jobs: [], matches: [], runs: [] };
+    // Seed companies from config on first run.
+    if (this.state.companies.length === 0) {
+      for (const c of loadCompaniesFile()) this.state.companies.push({ id: `${c.ats}:${c.slug}`, ...c });
+      this.save();
+    }
+  }
+
+  private save(): void {
+    const tmp = `${this.file}.tmp`;
+    writeFileSync(tmp, JSON.stringify(this.state, null, 2));
+    renameSync(tmp, this.file);
+  }
+
+  async listCompanies(activeOnly = true): Promise<Company[]> {
+    return this.state.companies.filter((c) => !activeOnly || c.active);
+  }
+
+  async upsertCompany(c: Omit<Company, "id">): Promise<Company> {
+    const id = `${c.ats}:${c.slug}`;
+    let row = this.state.companies.find((x) => x.id === id);
+    if (!row) {
+      row = { id, ...c };
+      this.state.companies.push(row);
+    } else Object.assign(row, { name: c.name, active: c.active });
+    this.save();
+    return row;
+  }
+
+  async setCompanyPollResult(): Promise<void> {
+    /* tracked via runs in the file store */
+  }
+
+  async upsertJobs(companyId: string, jobs: RawJob[]): Promise<UpsertResult> {
+    const now = new Date().toISOString();
+    const existing = new Map(this.state.jobs.filter((j) => j.companyId === companyId).map((j) => [j.externalId, j]));
+    const baseline = existing.size === 0;
+    const created: Job[] = [];
+    const seenIds = new Set<string>();
+    for (const r of jobs) {
+      seenIds.add(r.externalId);
+      const e = existing.get(r.externalId);
+      if (e) {
+        e.closedAt = null;
+        Object.assign(e, { title: r.title, location: r.location, remote: r.remote, url: r.url, compensation: r.compensation });
+      } else {
+        const j: Job = { id: randomUUID(), companyId, firstSeenAt: now, closedAt: null, ...r };
+        this.state.jobs.push(j);
+        created.push(j);
+      }
+    }
+    let closed = 0;
+    for (const e of existing.values()) {
+      if (!seenIds.has(e.externalId) && !e.closedAt) {
+        e.closedAt = now;
+        closed++;
+      }
+    }
+    this.save();
+    return { created, seen: jobs.length, closed, baseline };
+  }
+
+  async getTracks(): Promise<Track[]> {
+    return loadTracksFile();
+  }
+
+  async createMatches(rows: { jobId: string; trackKey: string; status: Match["status"] }[]): Promise<MatchRow[]> {
+    const out: MatchRow[] = [];
+    for (const r of rows) {
+      if (this.state.matches.some((m) => m.jobId === r.jobId)) continue; // one match per job
+      const m = { id: randomUUID(), score: null, reasons: null, sentAt: null, telegramMessageId: null, ...r };
+      this.state.matches.push(m);
+      out.push(this.hydrate(m));
+    }
+    this.save();
+    return out;
+  }
+
+  async updateMatch(matchId: string, patch: Partial<MatchRow>): Promise<void> {
+    const m = this.state.matches.find((x) => x.id === matchId);
+    if (!m) throw new Error(`match ${matchId} not found`);
+    Object.assign(m, patch);
+    this.save();
+  }
+
+  async listMatches(opts: { status?: Match["status"][]; since?: string; limit?: number } = {}): Promise<MatchRow[]> {
+    return this.state.matches
+      .filter((m) => !opts.status || opts.status.includes(m.status))
+      .map((m) => this.hydrate(m))
+      .filter((m) => !opts.since || m.job.firstSeenAt >= opts.since)
+      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || b.job.firstSeenAt.localeCompare(a.job.firstSeenAt))
+      .slice(0, opts.limit ?? 100);
+  }
+
+  async logRun(run: PollRun): Promise<void> {
+    this.state.runs.push(run);
+    if (this.state.runs.length > 5000) this.state.runs.splice(0, this.state.runs.length - 5000);
+    this.save();
+  }
+
+  private hydrate(m: State["matches"][number]): MatchRow {
+    const job = this.state.jobs.find((j) => j.id === m.jobId)!;
+    const company = this.state.companies.find((c) => c.id === job.companyId)!;
+    return { ...m, job, company };
+  }
+}
