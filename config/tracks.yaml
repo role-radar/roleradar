@@ -28,7 +28,9 @@ defaults:
     - "\\b(intern|internship|new grad|graduate|apprentice)\\b"
     - "\\b(director|vp|vice president|head of|chief)\\b"
     - "\\b(staff|principal|distinguished)\\b"
-    - "\\b(canada|toronto|vancouver|london|uk|ireland|dublin|berlin|germany|paris|france|india|bangalore|bengaluru|hyderabad|pune|poland|warsaw|lisbon|portugal|spain|madrid|barcelona|amsterdam|netherlands|sydney|australia|singapore|japan|tokyo|brazil|mexico|colombia|argentina|israel|tel aviv|philippines|manila)\\b"
+    - "\\b(canada|toronto|vancouver|montreal|london|uk|ireland|dublin|berlin|munich|germany|paris|france|india|bangalore|bengaluru|hyderabad|pune|poland|warsaw|lisbon|portugal|spain|madrid|barcelona|amsterdam|netherlands|sydney|melbourne|australia|singapore|japan|tokyo|brazil|sao paulo|mexico|colombia|argentina|chile|israel|tel aviv|philippines|manila)\\b"
+    - "\\b(switzerland|zurich|geneva|sweden|stockholm|nordics|denmark|copenhagen|norway|oslo|finland|helsinki|italy|milan|austria|vienna|belgium|brussels|czech|prague|romania|bucharest|hungary|budapest|serbia|belgrade|turkey|istanbul|uae|dubai|south africa|new zealand|korea|seoul|china|shanghai|beijing|hong kong|taiwan|vietnam|indonesia|thailand)\\b"
+    - "\\b(emea|apac|latam|europe|european)\\b"
 
 tracks:
   implementation:
