@@ -1,7 +1,7 @@
 {
-  "name": "job-monitor",
+  "name": "roleradar",
   "version": "1.0.0",
-  "description": "Watches company ATS boards (Greenhouse, Lever, Ashby), scores new postings against your resume and pushes matches to Telegram",
+  "description": "RoleRadar: watches company job boards (Greenhouse, Lever, Ashby), scores new postings against your resume with an LLM and pushes matches to Telegram",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
@@ -12,8 +12,16 @@
     "typecheck": "tsc --noEmit",
     "sync:config": "tsx src/cli.ts sync:config"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "jobs",
+    "job-search",
+    "greenhouse",
+    "lever",
+    "ashby",
+    "telegram",
+    "llm"
+  ],
+  "author": "Danil Makarov",
   "license": "MIT",
   "type": "module",
   "private": "true",
@@ -27,5 +35,10 @@
     "@trigger.dev/sdk": "^4.8.3",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
+  },
+  "homepage": "https://roleradar.work",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/role-radar/roleradar.git"
   }
 }

@@ -1,4 +1,12 @@
-# job-monitor
+<p align="center"><img src="brand/export/readme-banner-1600x400.png" alt="RoleRadar" width="800"></p>
+
+# RoleRadar
+
+**A radar for roles.** Watches company job boards, notices new postings within minutes, scores them against your resume and pings you only when something is worth a look. https://roleradar.work
+
+Brand and design system: [brand/BRAND.md](brand/BRAND.md). Product storyboard and roadmap: [docs/STORYBOARD.md](docs/STORYBOARD.md).
+
+## What it does
 
 Watches company job boards (Greenhouse, Lever, Ashby public APIs), notices new postings within minutes,
 filters them by role **tracks**, scores fit against a resume with an LLM, and pushes matches to Telegram

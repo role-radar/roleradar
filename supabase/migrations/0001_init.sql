@@ -1,4 +1,4 @@
--- job-monitor: initial schema. Multi-user from day one, single user in practice.
+-- roleradar: initial schema. Multi-user from day one, single user in practice.
 create extension if not exists pgcrypto;
 
 create type ats_type as enum ('greenhouse', 'lever', 'ashby');

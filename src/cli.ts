@@ -11,7 +11,7 @@ import { runBot } from "./bot.js";
 loadEnv();
 const [cmd, ...args] = process.argv.slice(2);
 
-const help = `job-monitor
+const help = `roleradar
   adapter <greenhouse|lever|ashby> <slug>   fetch a board and print a summary
   probe <company name | ATS url> [...]      find the ATS board(s) for a company
   filter <greenhouse|lever|ashby> <slug>    fetch a board and show which tracks each job hits

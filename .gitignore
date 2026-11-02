@@ -10,3 +10,5 @@ supabase/.temp/
 .DS_Store
 
 config/resume.md
+
+.venv/

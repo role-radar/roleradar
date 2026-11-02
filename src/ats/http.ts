@@ -7,7 +7,7 @@ export class HttpError extends Error {
   }
 }
 
-const UA = "job-monitor/0.1 (+personal job-search tool; polite polling)";
+const UA = "roleradar/0.1 (+https://roleradar.work; personal job-search tool, polite polling)";
 
 export async function fetchJson<T>(url: string, timeoutMs = 45_000): Promise<T> {
   const ctrl = new AbortController();

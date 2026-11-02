@@ -17,7 +17,7 @@ export async function handleUpdate(store: Store, tg: Telegram, u: TgUpdate): Pro
   const text = u.message?.text?.trim();
   if (!text) return;
   if (text === "/start" || text === "/help") {
-    await tg.sendText("job-monitor bot. Commands: /stats, /recent");
+    await tg.sendText("RoleRadar bot. Commands: /stats, /recent");
   } else if (text === "/stats") {
     const all = await store.listMatches({ limit: 1000 });
     const by = (s: string) => all.filter((m) => m.status === s).length;
