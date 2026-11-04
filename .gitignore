@@ -12,3 +12,6 @@ supabase/.temp/
 config/resume.md
 
 .venv/
+
+# Landing page: separate git repo (role-radar.github.io)
+site/
