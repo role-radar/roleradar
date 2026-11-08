@@ -9,7 +9,7 @@ export class HttpError extends Error {
 
 const UA = "roleradar/0.1 (+https://roleradar.work; personal job-search tool, polite polling)";
 
-export async function fetchJson<T>(url: string, timeoutMs = 45_000): Promise<T> {
+export async function fetchJson<T>(url: string, timeoutMs = 90_000): Promise<T> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {

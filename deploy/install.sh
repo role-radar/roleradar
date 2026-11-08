@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run ON the VPS as root after the repo is synced to /opt/roleradar (see deploy/README.md).
+set -euo pipefail
+cd /opt/roleradar
+id roleradar >/dev/null 2>&1 || useradd --system --home /opt/roleradar --shell /usr/sbin/nologin roleradar
+mkdir -p data
+chown -R roleradar:roleradar /opt/roleradar
+chmod 600 .env
+sudo -u roleradar npm ci --no-audit --no-fund  # dev deps included: the services run TypeScript via tsx
+cp deploy/roleradar-poll.service deploy/roleradar-poll.timer deploy/roleradar-bot.service deploy/roleradar-digest.service deploy/roleradar-digest.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now roleradar-poll.timer roleradar-digest.timer roleradar-bot.service
+systemctl restart roleradar-bot.service
+systemctl list-timers "roleradar-*" --no-pager
+echo "installed. logs: journalctl -u roleradar-poll -u roleradar-bot -f"

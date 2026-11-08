@@ -19,9 +19,89 @@ companies:
   - { name: "Planhat", ats: ashby, slug: planhat }
   - { name: "Commure", ats: ashby, slug: commure }
   - { name: "HighRadius", ats: greenhouse, slug: highradius }
-  - { name: "Shield AI", ats: ashby, slug: shieldai }
+  - { name: "Shield AI (Ashby board gone, 404 since 2026-11-08; re-probe later)", ats: ashby, slug: shieldai, active: false }
   - { name: "Platform Science", ats: greenhouse, slug: platformscience }
   - { name: "Kaseya", ats: greenhouse, slug: kaseya }
   - { name: "Quorum (verify: ashby/quorum, 6 jobs, may be a different Quorum)", ats: ashby, slug: quorum, active: false }
   # --- not on Greenhouse/Lever/Ashby (probe 2026-11-01): Rapid7, Malwarebytes, Vic.ai (cowboy.vc board),
   #     Riverside Insights, Dynasty Financial Partners. Likely Workday/other; backlog. ---
+  # --- found by `npm run probe` on 2026-11-08 (79 boards; Alloy skipped: three boards, ambiguous) ---
+  - { name: "Datadog", ats: greenhouse, slug: datadog }
+  - { name: "Okta", ats: greenhouse, slug: okta }
+  - { name: "Twilio", ats: greenhouse, slug: twilio }
+  - { name: "GitLab", ats: greenhouse, slug: gitlab }
+  - { name: "Elastic", ats: greenhouse, slug: elastic }
+  - { name: "MongoDB", ats: greenhouse, slug: mongodb }
+  - { name: "Samsara", ats: greenhouse, slug: samsara }
+  - { name: "Gusto", ats: greenhouse, slug: gusto }
+  - { name: "Vanta", ats: ashby, slug: vanta }
+  - { name: "Notion", ats: ashby, slug: notion }
+  - { name: "Zapier", ats: ashby, slug: zapier }
+  - { name: "Brex", ats: greenhouse, slug: brex }
+  - { name: "Plaid", ats: ashby, slug: plaid }
+  - { name: "Figma", ats: greenhouse, slug: figma }
+  - { name: "Airtable", ats: greenhouse, slug: airtable }
+  - { name: "Webflow", ats: ashby, slug: webflow }
+  - { name: "PagerDuty", ats: greenhouse, slug: pagerduty }
+  - { name: "Toast", ats: greenhouse, slug: toast }
+  - { name: "Verkada", ats: greenhouse, slug: verkada }
+  - { name: "Rubrik", ats: greenhouse, slug: rubrik }
+  - { name: "Databricks", ats: greenhouse, slug: databricks }
+  - { name: "Braze", ats: greenhouse, slug: braze }
+  - { name: "Amplitude", ats: ashby, slug: amplitude }
+  - { name: "Mixpanel", ats: greenhouse, slug: mixpanel }
+  - { name: "Sentry", ats: ashby, slug: sentry }
+  - { name: "Vercel", ats: greenhouse, slug: vercel }
+  - { name: "Supabase", ats: ashby, slug: supabase }
+  - { name: "Smartsheet", ats: greenhouse, slug: smartsheet }
+  - { name: "Asana", ats: greenhouse, slug: asana }
+  - { name: "Flexport", ats: greenhouse, slug: flexport }
+  - { name: "project44", ats: greenhouse, slug: project44 }
+  - { name: "Motive", ats: greenhouse, slug: motive }
+  - { name: "Workato", ats: greenhouse, slug: workato }
+  - { name: "Celigo", ats: greenhouse, slug: celigo }
+  - { name: "Merge", ats: ashby, slug: merge }
+  - { name: "Kong", ats: ashby, slug: kong }
+  - { name: "iManage", ats: greenhouse, slug: imanage }
+  - { name: "NetDocuments", ats: greenhouse, slug: netdocuments }
+  - { name: "Scale AI", ats: greenhouse, slug: scaleai }
+  - { name: "Outreach", ats: lever, slug: outreach }
+  - { name: "Salesloft", ats: greenhouse, slug: salesloft }
+  - { name: "Druva", ats: greenhouse, slug: druva }
+  - { name: "Sprout Social", ats: greenhouse, slug: sproutsocial }
+  - { name: "Klaviyo", ats: greenhouse, slug: klaviyo }
+  - { name: "Attentive", ats: greenhouse, slug: attentive }
+  - { name: "Instructure", ats: ashby, slug: instructure }
+  - { name: "Benchling", ats: ashby, slug: benchling }
+  - { name: "Snyk", ats: ashby, slug: snyk }
+  - { name: "Netskope", ats: greenhouse, slug: netskope }
+  - { name: "Sumo Logic", ats: greenhouse, slug: sumologic }
+  - { name: "New Relic", ats: greenhouse, slug: newrelic }
+  - { name: "LaunchDarkly", ats: greenhouse, slug: launchdarkly }
+  - { name: "CircleCI", ats: greenhouse, slug: circleci }
+  - { name: "JFrog", ats: greenhouse, slug: jfrog }
+  - { name: "Tines", ats: greenhouse, slug: tines }
+  - { name: "Drata", ats: ashby, slug: drata }
+  - { name: "Persona", ats: ashby, slug: persona }
+  - { name: "Sardine", ats: ashby, slug: sardine }
+  - { name: "Lithic", ats: greenhouse, slug: lithic }
+  - { name: "Modern Treasury", ats: ashby, slug: moderntreasury }
+  - { name: "Checkr", ats: greenhouse, slug: checkr }
+  - { name: "Carta", ats: greenhouse, slug: carta }
+  - { name: "Mercury", ats: greenhouse, slug: mercury }
+  - { name: "Stripe", ats: greenhouse, slug: stripe }
+  - { name: "Affirm", ats: greenhouse, slug: affirm }
+  - { name: "Nintex", ats: greenhouse, slug: nintex }
+  - { name: "Appian", ats: greenhouse, slug: appian }
+  - { name: "Pure Storage", ats: greenhouse, slug: purestorage }
+  - { name: "Commvault", ats: greenhouse, slug: commvault }
+  - { name: "Cribl", ats: greenhouse, slug: cribl }
+  - { name: "Honeycomb", ats: greenhouse, slug: honeycomb }
+  - { name: "Fivetran", ats: greenhouse, slug: fivetran }
+  - { name: "Airbyte", ats: ashby, slug: airbyte }
+  - { name: "Hightouch", ats: ashby, slug: hightouch }
+  - { name: "Iterable", ats: ashby, slug: iterable }
+  - { name: "Customer.io", ats: greenhouse, slug: customerio }
+  - { name: "Intercom", ats: greenhouse, slug: intercom }
+  - { name: "Gainsight", ats: ashby, slug: gainsight }
+  - { name: "Vitally", ats: ashby, slug: vitally }

@@ -2,7 +2,7 @@ import { getAdapter } from "../ats/index.js";
 import { matchTracks } from "../filter.js";
 import type { Store, MatchRow } from "../store/index.js";
 import type { Company, Job, PollRun, Track } from "../types.js";
-import { scoreMatch } from "./score.js";
+import { scoreMatch, scoringEnabled } from "./score.js";
 import { Telegram } from "../notify/telegram.js";
 
 export interface CycleResult {
@@ -87,7 +87,7 @@ async function handleNewJob(store: Store, company: Company, job: Job, tracks: Tr
   const [match] = await store.createMatches([{ jobId: job.id, trackKey: track.key, status: track.mode === "watch" ? "watched" : "new" }]);
   if (!match) return; // already matched earlier
   let row: MatchRow = match;
-  if (opts.score !== false && process.env.ANTHROPIC_API_KEY) {
+  if (opts.score !== false && scoringEnabled()) {
     const s = await scoreMatch(job, company, track);
     if (s) {
       await store.updateMatch(match.id, { score: s.score, reasons: { fit: s.fit, gaps: s.gaps } });

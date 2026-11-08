@@ -1,0 +1,15 @@
+[Unit]
+Description=RoleRadar: Telegram bot (buttons and /track commands, long polling)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=roleradar
+WorkingDirectory=/opt/roleradar
+ExecStart=/usr/bin/npm run bot --silent
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

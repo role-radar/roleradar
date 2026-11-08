@@ -1,4 +1,19 @@
-# HANDOFF: состояние на 2026-11-04
+# HANDOFF: состояние на 2026-11-08
+
+## Продакшен: VPS NL (с 2026-11-08)
+- Монитор работает на VPS `NL` (ssh-алиас, Ubuntu 22.04, 1 CPU, 3.4 GB RAM, диск 20 GB и тесный: ~5 GB свободно, рядом крутится запасной GitHub runner). Без Supabase и trigger.dev: `STORE=file`, состояние в `/opt/roleradar/data/state.json`.
+- Код в `/opt/roleradar`, пользователь `roleradar`, Node 22 (NodeSource). systemd: `roleradar-poll.timer` (каждые 15 мин, oneshot `npm run poll`), `roleradar-bot.service` (long polling кнопок). Юниты и скрипт установки в `deploy/`, инструкция в `deploy/README.md`. Обновление: rsync из `deploy/README.md` + `systemctl restart roleradar-bot`.
+- `.env` на VPS: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (личный чат Данила), `OPENROUTER_API_KEY` (ключ с лимитом $5/мес, вписан 2026-11-08), `SCORING_MODEL=z-ai/glm-5.3-flash`.
+- Скоринг: `src/core/score.ts` умеет OpenRouter (любая OpenAI-совместимая модель, по умолчанию `qwen/qwen3.7-plus`, в проде GLM 5.3 Flash: $0.034/$0.083 за млн токенов, ~$0.0003 за оценку) и Anthropic напрямую. Thinking-модели съедают бюджет токенов на рассуждения и возвращают пустой ответ, поэтому `reasoning.max_tokens=500`, `max_tokens=1500`, `response_format=json_object`. Калибровка 2026-11-08: Agiloft TSE 2 → 8, BigID PS Engineer → 6, Ramp FDE → 3, Kaseya sales → 3; порог 6. Без ключей совпадения уходят без оценки.
+- Экономия диска: файловое хранилище пишет компактный JSON, хранит описания только у совпавших вакансий, удаляет закрытые несовпавшие вакансии старше 30 дней, `runs` обрезаны до 3000. Системный журнал не ограничен [OPEN: предложено `SystemMaxUse=200M` в journald, Данил не подтверждал].
+- Конфиг 2026-11-08: 97 бордов (`config/companies.yaml`, +79 найдены `npm run probe`), трек `tpm` переведён в `watch`, `config/resume.md` = резюме Systems & Integration Engineer. Shield AI на Ashby отдаёт 404 [OPEN].
+- Логи: `ssh NL journalctl -u roleradar-poll -u roleradar-bot -f`.
+- Смотреть, что накапало: в Telegram боту `@roradar_bot` команды `/recent [часы] [строк]` (по умолчанию 24 ч, 15 строк), `/night` (12 ч), `/stats`; утром в 07:30 по Белграду приходит дайджест за сутки (`roleradar-digest.timer`). С ноутбука: `ssh NL 'cd /opt/roleradar && sudo -u roleradar npm run cli --silent -- digest 12 --dry'`.
+- Известное ограничение файлового хранилища: бот и опрос пишут один JSON из разных процессов. Бот перечитывает файл на каждое обновление, но нажатие кнопки во время цикла опроса (~45 с каждые 15 мин) может быть перезаписано. Лечится переходом на Supabase store.
+- journald на VPS ограничен 200 MB (`/etc/systemd/journald.conf.d/cap.conf`, 2026-11-08, по команде Данила).
+- Следующие шаги: смотреть первые дни на шум/порог (`scoreThreshold: 6` в `config/tracks.yaml`); добавлять борды через `npm run probe` + `config/companies.yaml` + rsync; перепроверить Shield AI; Workday-компании (Rapid7, Malwarebytes, Hyland, Rubrik-подобные) по-прежнему вне охвата.
+
+## Предыдущее состояние (2026-11-04)
 
 Как возобновить: в новом чате из `~/Development/RoleRadar` сказать «прочитай docs/HANDOFF.md». Правила работы в `CLAUDE.md`.
 

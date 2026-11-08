@@ -1,0 +1,11 @@
+[Unit]
+Description=RoleRadar: morning digest to Telegram (last 24h)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=roleradar
+WorkingDirectory=/opt/roleradar
+ExecStart=/usr/bin/npm run cli --silent -- digest 24
+TimeoutStartSec=5min

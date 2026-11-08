@@ -1,4 +1,5 @@
-import type { Store } from "./store/index.js";
+import { makeStore, type Store } from "./store/index.js";
+import { buildDigest } from "./core/digest.js";
 import type { Telegram, TgUpdate } from "./notify/telegram.js";
 
 /** Handle one Telegram update (button press or command). Shared by long polling and the webhook. */
@@ -17,14 +18,14 @@ export async function handleUpdate(store: Store, tg: Telegram, u: TgUpdate): Pro
   const text = u.message?.text?.trim();
   if (!text) return;
   if (text === "/start" || text === "/help") {
-    await tg.sendText("RoleRadar bot. Commands: /stats, /recent");
+    await tg.sendText("RoleRadar bot.\n/recent [hours] [limit] – what came in (default 24h, 15 rows)\n/night – last 12h\n/stats – totals\nButtons under each alert: Applied / Skip.");
+  } else if (text.startsWith("/recent") || text === "/night") {
+    const [, h, l] = text.split(/\s+/);
+    await tg.sendText(await buildDigest(store, text === "/night" ? 12 : Number(h) || 24, Number(l) || 15));
   } else if (text === "/stats") {
     const all = await store.listMatches({ limit: 1000 });
     const by = (s: string) => all.filter((m) => m.status === s).length;
     await tg.sendText(`matches: ${all.length} · new ${by("new")} · sent ${by("sent")} · applied ${by("applied")} · skipped ${by("skipped")} · watched ${by("watched")}`);
-  } else if (text === "/recent") {
-    const rows = await store.listMatches({ status: ["sent", "new"], limit: 5 });
-    await tg.sendText(rows.length ? rows.map((m) => `• ${m.company.name}: ${m.job.title} (${m.score ?? "-"}/10)\n${m.job.url}`).join("\n\n") : "nothing yet");
   }
 }
 
@@ -37,7 +38,10 @@ export async function runBot(store: Store, tg: Telegram): Promise<void> {
       const updates = await tg.getUpdates(offset);
       for (const u of updates) {
         offset = u.update_id + 1;
-        await handleUpdate(store, tg, u).catch((e) => console.error("update failed:", e));
+        // The file store is a snapshot loaded at construction; the poll timer rewrites the file every
+        // 15 minutes, so re-open it per update instead of answering from (and saving) a stale copy.
+        const fresh = process.env.STORE === "supabase" ? store : makeStore();
+        await handleUpdate(fresh, tg, u).catch((e) => console.error("update failed:", e));
       }
     } catch (e) {
       console.error("getUpdates failed:", e);

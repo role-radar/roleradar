@@ -20,16 +20,35 @@ export class FileStore implements Store {
     this.state = existsSync(file)
       ? (JSON.parse(readFileSync(file, "utf8")) as State)
       : { companies: [], jobs: [], matches: [], runs: [] };
-    // Seed companies from config on first run.
-    if (this.state.companies.length === 0) {
-      for (const c of loadCompaniesFile()) this.state.companies.push({ id: `${c.ats}:${c.slug}`, ...c });
-      this.save();
+    // config/companies.yaml is the source of truth: add new boards, refresh name/active on every start.
+    let changed = false;
+    for (const c of loadCompaniesFile()) {
+      const id = `${c.ats}:${c.slug}`;
+      const row = this.state.companies.find((x) => x.id === id);
+      if (!row) { this.state.companies.push({ id, ...c }); changed = true; }
+      else if (row.name !== c.name || row.active !== c.active) { Object.assign(row, { name: c.name, active: c.active }); changed = true; }
     }
+    if (changed) this.save();
   }
 
+  /** Jobs closed this long ago and never matched are dropped from the file. */
+  private static readonly PURGE_AFTER_MS = 30 * 24 * 3600 * 1000;
+
+  /**
+   * Writes compact JSON. Descriptions are kept only for matched jobs (they feed the LLM score and
+   * the digest); for everything else they are the bulk of the file and are dropped on disk. The
+   * in-memory objects are left intact so a job created in this run can still be scored.
+   */
   private save(): void {
+    const matched = new Set(this.state.matches.map((m) => m.jobId));
+    const cutoff = Date.now() - FileStore.PURGE_AFTER_MS;
+    this.state.jobs = this.state.jobs.filter((j) => matched.has(j.id) || !j.closedAt || Date.parse(j.closedAt) > cutoff);
+    const slim: State = {
+      ...this.state,
+      jobs: this.state.jobs.map((j) => (matched.has(j.id) || !j.description ? j : { ...j, description: null })),
+    };
     const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(this.state, null, 2));
+    writeFileSync(tmp, JSON.stringify(slim));
     renameSync(tmp, this.file);
   }
 
@@ -115,7 +134,7 @@ export class FileStore implements Store {
 
   async logRun(run: PollRun): Promise<void> {
     this.state.runs.push(run);
-    if (this.state.runs.length > 5000) this.state.runs.splice(0, this.state.runs.length - 5000);
+    if (this.state.runs.length > 3000) this.state.runs.splice(0, this.state.runs.length - 3000);
     this.save();
   }
 

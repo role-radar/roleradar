@@ -1,0 +1,9 @@
+[Unit]
+Description=RoleRadar: digest every morning at 07:30 Belgrade
+
+[Timer]
+OnCalendar=*-*-* 07:30:00 Europe/Belgrade
+Persistent=true
+
+[Install]
+WantedBy=timers.target

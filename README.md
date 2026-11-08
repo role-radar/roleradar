@@ -37,7 +37,7 @@ The first poll of a company stores its open postings as a **baseline** and does 
 ## Production (trigger.dev + Supabase)
 
 1. Supabase: create a project, run `supabase/migrations/0001_init.sql` (SQL editor or `supabase db push`).
-2. `.env`: `STORE=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `ANTHROPIC_API_KEY`.
+2. `.env`: `STORE=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, and `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY` for scoring. For a plain VPS without Supabase see `deploy/README.md`.
 3. `npm run sync:config` pushes `config/tracks.yaml` and `config/companies.yaml` into the DB.
 4. `npx trigger.dev login`, create a project, put its ref into `TRIGGER_PROJECT_REF`, set the same env vars in the
    trigger.dev dashboard, then `npx trigger.dev deploy`. Tasks: `poll-boards` (*/15 min), `daily-digest` (08:00 Belgrade).

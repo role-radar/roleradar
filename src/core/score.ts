@@ -8,19 +8,67 @@ export interface Score {
   titleNormalized: string;
 }
 
+/** Which LLM backend scores postings: OpenRouter (any OpenAI-compatible model) or Anthropic directly. */
+function provider(): { kind: "openrouter" | "anthropic"; key: string; model: string } | null {
+  if (process.env.OPENROUTER_API_KEY)
+    return { kind: "openrouter", key: process.env.OPENROUTER_API_KEY, model: process.env.SCORING_MODEL ?? "qwen/qwen3.7-plus" };
+  if (process.env.ANTHROPIC_API_KEY)
+    return { kind: "anthropic", key: process.env.ANTHROPIC_API_KEY, model: process.env.SCORING_MODEL ?? "claude-haiku-5-5" };
+  return null;
+}
+
+export function scoringEnabled(): boolean {
+  return provider() !== null;
+}
+
+async function complete(prompt: string): Promise<string> {
+  const p = provider();
+  if (!p) throw new Error("no scoring provider configured");
+  if (p.kind === "openrouter") {
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${p.key}`,
+        "content-type": "application/json",
+        "http-referer": "https://roleradar.work",
+        "x-title": "RoleRadar",
+      },
+      body: JSON.stringify({
+        model: p.model,
+        max_tokens: 1500,
+        temperature: 0,
+        // Thinking models (GLM, Qwen) can burn the whole budget on reasoning and return empty content;
+        // cap the thinking and keep it out of the response. Some endpoints refuse to disable it entirely.
+        reasoning: { max_tokens: 500, exclude: true },
+        response_format: { type: "json_object" },
+        messages: [{ role: "user", content: prompt }],
+      }),
+    });
+    if (!res.ok) throw new Error(`openrouter ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const data = (await res.json()) as { choices: { message: { content: string | null } }[] };
+    return data.choices?.[0]?.message?.content ?? "";
+  }
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": p.key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: p.model, max_tokens: 800, temperature: 0, messages: [{ role: "user", content: prompt }] }),
+  });
+  if (!res.ok) throw new Error(`anthropic ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = (await res.json()) as { content: { type: string; text?: string }[] };
+  return data.content.find((c) => c.type === "text")?.text ?? "";
+}
+
 /**
- * LLM fit score (1–10) against the track's resume. Uses the Anthropic Messages API directly
- * to avoid a dependency; returns null when the key is missing or the call fails.
+ * LLM fit score (1–10) against the track's resume. Returns null when no provider is configured
+ * or the call fails; the caller then treats the match as unscored.
  */
 export async function scoreMatch(job: Job, company: Company, track: Track): Promise<Score | null> {
-  const key = process.env.ANTHROPIC_API_KEY;
   const resume = track.resumeText ?? loadDefaultResume();
-  if (!key || !resume) return null;
-  const model = process.env.SCORING_MODEL ?? "claude-haiku-5-5";
+  if (!scoringEnabled() || !resume) return null;
   const description = (job.description ?? "").slice(0, 12_000);
   const prompt = `You are screening job postings for one specific candidate. Be strict and honest: the candidate has NO own production coding experience (builds with AI assistance), strong 2011–2021 enterprise L3 operations/middleware background, and recent implementation/automation work at a small US startup. Rate how likely this candidate passes the resume screen AND the first technical conversation for this posting.
 
-Return ONLY JSON: {"score": 1-10, "fit": ["<=12 words", ...max 3], "gaps": ["<=12 words", ...max 3], "title_normalized": "<short role family>"}.
+Return ONLY a single JSON object, no markdown, no commentary: {"score": 1-10, "fit": ["<=12 words", ...max 3], "gaps": ["<=12 words", ...max 3], "title_normalized": "<short role family>"}.
 Scale: 9-10 = near-perfect match, 7-8 = strong, 5-6 = plausible with a good story, 3-4 = long shot, 1-2 = wrong role.
 
 <resume>
@@ -31,22 +79,16 @@ ${resume}
 ${description}
 </posting>`;
 
+  let text = "";
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: 400, temperature: 0, messages: [{ role: "user", content: prompt }] }),
-    });
-    if (!res.ok) throw new Error(`anthropic ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    const data = (await res.json()) as { content: { type: string; text?: string }[] };
-    const text = data.content.find((c) => c.type === "text")?.text ?? "";
+    text = await complete(prompt);
     const json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as {
       score: number; fit: string[]; gaps: string[]; title_normalized: string;
     };
     const score = Math.min(10, Math.max(1, Math.round(Number(json.score))));
     return { score, fit: json.fit ?? [], gaps: json.gaps ?? [], titleNormalized: json.title_normalized ?? job.title };
   } catch (e) {
-    console.error(`[score] ${company.name} / ${job.title}: ${e instanceof Error ? e.message : e}`);
+    console.error(`[score] ${company.name} / ${job.title}: ${e instanceof Error ? e.message : e}; raw(${text.length}): ${text.slice(0, 300).replace(/\n/g, " ")}`);
     return null;
   }
 }

@@ -1,0 +1,12 @@
+[Unit]
+Description=RoleRadar: one polling cycle (boards -> tracks -> score -> Telegram)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=roleradar
+WorkingDirectory=/opt/roleradar
+ExecStart=/usr/bin/npm run poll --silent
+TimeoutStartSec=20min
+Nice=10

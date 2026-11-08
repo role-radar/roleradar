@@ -7,6 +7,7 @@ import { runCycle } from "./core/poll.js";
 import { probe } from "./probe.js";
 import { Telegram, formatMatch } from "./notify/telegram.js";
 import { runBot } from "./bot.js";
+import { buildDigest } from "./core/digest.js";
 
 loadEnv();
 const [cmd, ...args] = process.argv.slice(2);
@@ -17,6 +18,7 @@ const help = `roleradar
   filter <greenhouse|lever|ashby> <slug>    fetch a board and show which tracks each job hits
   poll [--dry] [--no-score]                 one polling cycle (dry = no Telegram)
   matches [status,...]                      list stored matches (default: new,sent)
+  digest [hours] [--dry]                    what accumulated in the last N hours (default 24); sends to Telegram unless --dry
   bot                                       long-poll Telegram for button presses (local dev)
   sync:config                               push config/tracks.yaml + companies.yaml to Supabase
 `;
@@ -70,6 +72,14 @@ async function main(): Promise<void> {
       const store = makeStore();
       const status = (args[0] ?? "new,sent").split(",") as never;
       for (const m of await store.listMatches({ status, limit: 50 })) console.log(formatMatch(m).replace(/<[^>]+>/g, ""), "\n");
+      break;
+    }
+    case "digest": {
+      const hours = Number(args.find((a) => /^\d+$/.test(a)) ?? 24);
+      const text = await buildDigest(makeStore(), hours);
+      console.log(text.replace(/<[^>]+>/g, ""));
+      const tg = telegram();
+      if (!args.includes("--dry") && tg) await tg.sendText(text);
       break;
     }
     case "bot": {
