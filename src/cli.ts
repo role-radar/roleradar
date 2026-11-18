@@ -5,9 +5,11 @@ import { matchTracks } from "./filter.js";
 import { makeStore, SupabaseStore } from "./store/index.js";
 import { runCycle } from "./core/poll.js";
 import { probe } from "./probe.js";
-import { Telegram, formatMatch } from "./notify/telegram.js";
+import { Telegram, formatMatch, matchKeyboard } from "./notify/telegram.js";
 import { runBot } from "./bot.js";
 import { buildDigest } from "./core/digest.js";
+import { claimPrep, enqueuePrep, failPrep, finishPrep, listPrep, retryPrep, type PrepItem, type PrepResult } from "./prep/queue.js";
+import { envelopeFor } from "./prep/envelope.js";
 
 loadEnv();
 const [cmd, ...args] = process.argv.slice(2);
@@ -21,7 +23,40 @@ const help = `roleradar
   digest [hours] [--dry]                    what accumulated in the last N hours (default 24); sends to Telegram unless --dry
   bot                                       long-poll Telegram for button presses (local dev)
   sync:config                               push config/tracks.yaml + companies.yaml to Supabase
+  prep [list]                               application-package queue
+  prep add <url>                            queue a posting (same as /prep <url> in Telegram)
+  prep claim [--lease-min=180]              worker: take the next item, print {item, envelope} as JSON (or null)
+  prep done <id>   < result.json            worker: package built; notifies Telegram
+  prep fail <id>   < {"error": "..."}       worker: attempt failed; requeued until the attempt limit
+  prep retry <id>                           requeue a failed item
 `;
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const c of process.stdin) chunks.push(c as Buffer);
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/** Update the alert's buttons; the alert may be gone or unchanged, which is not worth failing for. */
+async function prepButton(tg: Telegram | null, item: PrepItem, label: string): Promise<void> {
+  if (!tg || !item.matchId || !item.telegramMessageId) return;
+  await tg.setKeyboard(item.telegramMessageId, matchKeyboard(item.matchId, label)).catch(() => {});
+}
+
+function readyText(item: PrepItem, r: PrepResult): string {
+  const qs = r.questions.slice(0, 8).map((q) => `• ${esc(q.slice(0, 300))}`);
+  if (r.questions.length > 8) qs.push(`… ${r.questions.length - 8} more in PACKAGE.md`);
+  return [
+    `📦 <b>Package ready</b>: ${esc(r.role ?? "?")} · ${esc(r.company ?? "?")}`,
+    `Verdict: <b>${esc(r.verdict)}</b>. ${esc(r.summary)}`,
+    ...(qs.length ? ["", `Questions for you (${r.questions.length}):`, ...qs] : ["", "No open questions."]),
+    "",
+    `Folder: <code>${esc(r.folder)}</code>`,
+    `<a href="${esc(item.url)}">Posting</a> · nothing was submitted.`,
+  ].join("\n");
+}
 
 function telegram(): Telegram | null {
   const t = process.env.TELEGRAM_BOT_TOKEN, c = process.env.TELEGRAM_CHAT_ID;
@@ -94,6 +129,49 @@ async function main(): Promise<void> {
       await store.replaceTracks(loadTracksFile());
       for (const c of loadCompaniesFile()) await store.upsertCompany(c);
       console.log("tracks and companies synced");
+      break;
+    }
+    case "prep": {
+      const [sub = "list", id] = args;
+      const tg = telegram();
+      if (sub === "list") {
+        for (const x of listPrep()) console.log(`${x.id}  ${x.status.padEnd(7)}  try ${x.attempts}  ${x.requestedAt.slice(0, 16)}  ${x.result?.applicationId ?? x.url}${x.error ? `  (${x.error})` : ""}`);
+      } else if (sub === "add") {
+        if (!/^https?:\/\/\S+$/.test(id ?? "")) throw new Error("usage: prep add <posting url>");
+        const m = (await makeStore().listMatches({ limit: 100_000 })).find((x) => x.job.url === id);
+        const { item, existing } = enqueuePrep({ matchId: m?.id ?? null, url: id, telegramMessageId: m?.telegramMessageId ?? null });
+        console.log(existing ? `already ${item.status}: ${item.id}` : `queued ${item.id}`);
+      } else if (sub === "claim") {
+        const lease = Number(args.find((a) => a.startsWith("--lease-min="))?.split("=")[1] ?? 180);
+        const item = claimPrep(lease * 60_000);
+        if (!item) { console.log("null"); break; }
+        try {
+          const envelope = await envelopeFor(makeStore(), item);
+          console.log(JSON.stringify({ item, envelope }));
+        } catch (e) {
+          failPrep(item.id, `envelope: ${e instanceof Error ? e.message : e}`);
+          throw e;
+        }
+        await prepButton(tg, item, "📦 Preparing…");
+      } else if (sub === "done") {
+        const r = JSON.parse(await readStdin()) as PrepResult;
+        if (!r.applicationId || !["pursue", "hold", "skip"].includes(r.verdict) || !Array.isArray(r.questions)) throw new Error("bad result JSON");
+        const item = finishPrep(id, r);
+        await prepButton(tg, item, `📦 Ready: ${r.verdict}`);
+        if (tg) await tg.sendText(readyText(item, r), item.telegramMessageId);
+        console.log(`ready ${item.id}`);
+      } else if (sub === "fail") {
+        const { error } = JSON.parse((await readStdin()) || "{}") as { error?: string };
+        const item = failPrep(id, error ?? "unknown error");
+        if (item.status === "failed") {
+          await prepButton(tg, item, "📦 Failed, tap to retry");
+          if (tg) await tg.sendText(`📦 <b>Package failed</b> after ${item.attempts} attempts: ${esc(item.error ?? "?")}\n<a href="${esc(item.url)}">Posting</a> · /prep retry ${item.id}`, item.telegramMessageId);
+        } else await prepButton(tg, item, `📦 Queued (retry ${item.attempts + 1})`);
+        console.log(`${item.status} ${item.id}`);
+      } else if (sub === "retry") {
+        const item = retryPrep(id);
+        console.log(item ? `queued ${item.id}` : `no failed item ${id}`);
+      } else console.log(help);
       break;
     }
     default:

@@ -17,6 +17,20 @@ export function formatMatch(m: MatchRow): string {
   return lines.filter(Boolean).join("\n");
 }
 
+/**
+ * Buttons under an alert. `prep` is the label of the package row: "📦 Prepare" until a package is requested,
+ * then its state ("📦 Queued", "📦 Ready", ...); pressing it again re-queues only a failed request.
+ */
+export function matchKeyboard(matchId: string, prep = "📦 Prepare package"): { text: string; callback_data: string }[][] {
+  return [
+    [{ text: prep, callback_data: `m:${matchId}:prep` }],
+    [
+      { text: "✅ Applied", callback_data: `m:${matchId}:applied` },
+      { text: "⏭ Skip", callback_data: `m:${matchId}:skipped` },
+    ],
+  ];
+}
+
 export class Telegram {
   constructor(
     private token: string,
@@ -40,18 +54,24 @@ export class Telegram {
       text: formatMatch(m),
       parse_mode: "HTML",
       link_preview_options: { is_disabled: true },
-      reply_markup: {
-        inline_keyboard: [[
-          { text: "✅ Applied", callback_data: `m:${m.id}:applied` },
-          { text: "⏭ Skip", callback_data: `m:${m.id}:skipped` },
-        ]],
-      },
+      reply_markup: { inline_keyboard: matchKeyboard(m.id) },
     });
     return r.message_id;
   }
 
-  async sendText(text: string): Promise<void> {
-    await this.call("sendMessage", { chat_id: this.chatId, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+  /** Plain message; `replyTo` threads it under an earlier message (sent anyway if that message is gone). */
+  async sendText(text: string, replyTo?: number | null): Promise<void> {
+    await this.call("sendMessage", {
+      chat_id: this.chatId,
+      text,
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true },
+      ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}),
+    });
+  }
+
+  async setKeyboard(messageId: number, rows: { text: string; callback_data: string }[][]): Promise<void> {
+    await this.call("editMessageReplyMarkup", { chat_id: this.chatId, message_id: messageId, reply_markup: { inline_keyboard: rows } });
   }
 
   async answerCallback(id: string, text: string): Promise<void> {
@@ -74,5 +94,5 @@ export class Telegram {
 export interface TgUpdate {
   update_id: number;
   callback_query?: { id: string; data?: string; message?: { message_id: number } };
-  message?: { text?: string; chat: { id: number } };
+  message?: { message_id: number; text?: string; chat: { id: number } };
 }

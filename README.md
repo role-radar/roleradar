@@ -10,7 +10,8 @@ Brand and design system: [brand/BRAND.md](brand/BRAND.md). Product storyboard an
 
 Watches company job boards (Greenhouse, Lever, Ashby public APIs), notices new postings within minutes,
 filters them by role **tracks**, scores fit against a resume with an LLM, and pushes matches to Telegram
-with Applied / Skip buttons. Single user today, multi-user schema from day one.
+with Prepare package / Applied / Skip buttons. "Prepare package" queues the posting for an external worker
+(`npm run cli -- prep`) that builds a tailored application package; nothing is ever submitted automatically. Single user today, multi-user schema from day one.
 
 ```
 companies ─► poll (every 15 min) ─► jobs (diff by external id)

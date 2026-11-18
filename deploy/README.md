@@ -13,7 +13,9 @@ ssh NL 'bash /opt/roleradar/deploy/install.sh'
 
 - `roleradar-poll.timer` runs one cycle every 15 min; the first cycle stores a baseline and sends nothing.
 - `roleradar-digest.timer` sends a morning digest (last 24h) at 07:30 Belgrade.
-- `roleradar-bot.service` long-polls Telegram for Applied / Skip buttons and `/recent [hours] [limit]`, `/night`, `/stats`.
+- `roleradar-bot.service` long-polls Telegram for the Prepare package / Applied / Skip buttons and `/recent [hours] [limit]`, `/night`, `/stats`, `/prep [url]`.
+- Application packages: the bot only queues them (`data/prep-queue.json`); a worker elsewhere takes them with
+  `ssh NL 'cd /opt/roleradar && sudo -u roleradar npm run cli --silent -- prep claim'` and reports back with `prep done|fail <id>` (JSON on stdin).
 - Ad hoc from the laptop: `ssh NL 'cd /opt/roleradar && sudo -u roleradar npm run cli --silent -- digest 12 --dry'`.
 - State: `/opt/roleradar/data/state.json`. Logs: `journalctl -u roleradar-poll -u roleradar-bot`.
 - Update: rerun the rsync and `systemctl restart roleradar-bot` (or rerun `deploy/install.sh`, it is idempotent).
