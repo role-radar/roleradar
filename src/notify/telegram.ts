@@ -31,6 +31,16 @@ export function matchKeyboard(matchId: string, prep = "📦 Prepare package"): {
   ];
 }
 
+/** Buttons after Applied or Skip: the status as a label, plus Undo, which brings back matchKeyboard. */
+export function doneKeyboard(matchId: string, status: "applied" | "skipped"): { text: string; callback_data: string }[][] {
+  return [
+    [
+      { text: status === "applied" ? "✅ Applied" : "⏭ Skipped", callback_data: "noop" },
+      { text: "↩️ Undo", callback_data: `m:${matchId}:undo` },
+    ],
+  ];
+}
+
 export class Telegram {
   constructor(
     private token: string,

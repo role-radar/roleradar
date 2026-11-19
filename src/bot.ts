@@ -1,6 +1,6 @@
 import { makeStore, type Store } from "./store/index.js";
 import { buildDigest } from "./core/digest.js";
-import { matchKeyboard, type Telegram, type TgUpdate } from "./notify/telegram.js";
+import { doneKeyboard, matchKeyboard, type Telegram, type TgUpdate } from "./notify/telegram.js";
 import { enqueuePrep, listPrep, retryPrep, type PrepItem } from "./prep/queue.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -12,7 +12,7 @@ const HELP = [
   "/stats – totals",
   "/prep &lt;posting url&gt; – queue an application package for any posting",
   "/prep – package queue; /prep retry &lt;id&gt; – requeue a failed one",
-  "Buttons under each alert: 📦 Prepare package / Applied / Skip.",
+  "Buttons under each alert: 📦 Prepare package / Applied / Skip; after Applied or Skip, ↩️ Undo brings them back.",
   "Packages are built on the laptop: it picks the queue up when it is awake, so a request made while it sleeps waits.",
 ].join("\n");
 
@@ -20,6 +20,16 @@ function prepLine(x: PrepItem): string {
   const what = x.result ? `${x.result.company ?? "?"}: ${x.result.role ?? "?"}` : x.url;
   const state = x.status === "ready" ? `ready, ${x.result?.verdict}` : x.status === "failed" ? `failed: ${x.error ?? "?"}` : x.status;
   return `<code>${x.id}</code> ${esc(state)} · <a href="${esc(x.url)}">${esc(what)}</a>`;
+}
+
+/** Label of the package button for a match, as the worker last set it (see prepButton in cli.ts). */
+function prepLabel(matchId: string): string | undefined {
+  const x = listPrep().filter((p) => p.matchId === matchId).at(-1);
+  if (!x) return undefined;
+  if (x.status === "queued") return "📦 Queued";
+  if (x.status === "running") return "📦 Preparing…";
+  if (x.status === "ready") return `📦 Ready: ${x.result?.verdict ?? "?"}`;
+  return "📦 Failed, tap to retry";
 }
 
 /** Handle one Telegram update (button press or command). Shared by long polling and the webhook. */
@@ -30,7 +40,12 @@ export async function handleUpdate(store: Store, tg: Telegram, u: TgUpdate): Pro
     if (action === "applied" || action === "skipped") {
       await store.updateMatch(matchId, { status: action });
       await tg.answerCallback(cb.id, action === "applied" ? "Marked as applied" : "Skipped");
-      if (cb.message) await tg.editMarkup(cb.message.message_id, action === "applied" ? "✅ Applied" : "⏭ Skipped");
+      if (cb.message) await tg.setKeyboard(cb.message.message_id, doneKeyboard(matchId, action));
+    } else if (action === "undo") {
+      // The card was sent before it was marked, so "sent" is the status it had.
+      await store.updateMatch(matchId, { status: "sent" });
+      await tg.answerCallback(cb.id, "Undone");
+      if (cb.message) await tg.setKeyboard(cb.message.message_id, matchKeyboard(matchId, prepLabel(matchId)));
     } else if (action === "prep") {
       const m = (await store.listMatches({ limit: 100_000 })).find((x) => x.id === matchId);
       if (!m) { await tg.answerCallback(cb.id, "This posting is no longer in the store"); return; }
