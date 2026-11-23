@@ -21,5 +21,6 @@ ssh NL 'bash /opt/roleradar/deploy/install.sh'
 - Update: rerun the rsync and `systemctl restart roleradar-bot` (or rerun `deploy/install.sh`, it is idempotent).
 - Known limit of the file store: the bot and the poll are separate processes writing the same JSON. The bot re-reads the file per update, but a button pressed while a poll cycle is running (~45 s every 15 min) can be overwritten by that cycle's save. Supabase store has no such race.
 - One-off backlog after a filter change or new boards (the poll only matches jobs when they first appear): stop the writers, run, start again.
-  `ssh NL 'systemctl stop roleradar-poll.timer roleradar-bot && cd /opt/roleradar && sudo -u roleradar npm run cli --silent -- backlog; systemctl start roleradar-poll.timer roleradar-bot'`
+  `ssh NL 'systemctl stop roleradar-poll.timer roleradar-bot; while [ "$(systemctl show -p ActiveState --value roleradar-poll.service)" != inactive ]; do sleep 5; done; cd /opt/roleradar && sudo -u roleradar npm run cli --silent -- backlog; systemctl start roleradar-poll.timer roleradar-bot'`
+  A running oneshot poll is "activating", not "active", so wait on ActiveState rather than `is-active`.
   (`backlog --dry` scores but sends nothing.)
