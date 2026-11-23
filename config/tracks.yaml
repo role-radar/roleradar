@@ -30,13 +30,13 @@ defaults:
     - "Remote"
   # Drop anywhere: non-US and clearly off-profile.
   excludeRegex:
-    - "\\b(interns?|internships?|new grad|graduate|apprentice)\\b"
+    - "\\b(interns?|internships?|new grads?|grad|graduates?|apprentice)\\b"
     - "\\b(director|vp|vice president|head of|chief)\\b"
     - "\\b(staff|principal|distinguished)\\b"
     - "\\b(canada|toronto|vancouver|montreal|london|uk|ireland|dublin|berlin|munich|germany|paris|france|india|bangalore|bengaluru|hyderabad|pune|poland|warsaw|lisbon|portugal|spain|madrid|barcelona|amsterdam|netherlands|sydney|melbourne|australia|singapore|japan|tokyo|brazil|sao paulo|mexico|colombia|argentina|chile|israel|tel aviv|philippines|manila)\\b"
     - "\\b(switzerland|zurich|geneva|sweden|stockholm|nordics|denmark|copenhagen|norway|oslo|finland|helsinki|italy|milan|austria|vienna|belgium|brussels|czech|prague|romania|bucharest|hungary|budapest|serbia|belgrade|turkey|istanbul|uae|dubai|south africa|new zealand|korea|seoul|china|shanghai|beijing|hong kong|taiwan|vietnam|indonesia|thailand)\\b"
     - "\\b(emea|apac|latam|europe|european)\\b"
-    - "\\b(hamburg|frankfurt|cologne|stuttgart|herzliya|haifa|jerusalem|chennai|noida|gurugram|gurgaon|mumbai|delhi|kolkata|costa rica|lithuania|vilnius|bulgaria|sofia|estonia|tallinn|latvia|riga|ukraine|kyiv|malaysia|kuala lumpur|egypt|cairo|pakistan|peru|uruguay|guatemala|ontario|british columbia|quebec|alberta|calgary|ottawa|s[aã]o paulo|bogot[aá]|buenos aires|greece|athens|cyprus|croatia|slovakia|slovenia|armenia|yerevan|tbilisi|kazakhstan|saudi|riyadh|ksa|qatar|doha|morocco|nigeria|kenya|united kingdom|scotland|edinburgh|glasgow|belfast|cardiff)\\b"
+    - "\\b(hamburg|frankfurt|cologne|stuttgart|herzliya|haifa|jerusalem|chennai|noida|gurugram|gurgaon|mumbai|delhi|kolkata|costa rica|lithuania|vilnius|bulgaria|sofia|estonia|tallinn|latvia|riga|ukraine|kyiv|malaysia|kuala lumpur|egypt|cairo|pakistan|peru|uruguay|guatemala|ontario|british columbia|quebec|alberta|calgary|ottawa|s[aã]o paulo|bogot[aá]|buenos aires|greece|athens|cyprus|croatia|slovakia|slovenia|armenia|yerevan|tbilisi|kazakhstan|saudi|riyadh|ksa|qatar|doha|morocco|nigeria|kenya|united kingdom|scotland|edinburgh|glasgow|belfast|cardiff|mex)\\b"
 
 tracks:
   implementation:
@@ -92,13 +92,32 @@ tracks:
       - "\\bconstruction\\b"
       - "\\bhardware\\b"
 
+  # 2026-11-23: widened the search to any fitting entry-level tech role (bridge jobs, not only the SA line).
+  entry:
+    mode: active
+    titleRegex:
+      - "\\b(junior|jr\\.?|associate|entry[- ]level)\\b.*\\b(engineer|developer|analyst|specialist|administrator|technician|consultant)\\b"
+      - "\\b(engineer|developer|analyst|specialist|technician|administrator)\\s+(i|1)\\b"
+      - "\\boperator\\b"
+      - "\\boperations engineer\\b"
+      - "\\b(technical|tech|it|cloud|network|noc|data center|fleet|infrastructure|devops) operations\\b"
+      - "\\b(it support|desktop support|it specialist|it technician|technical support specialist|help ?desk)\\b"
+      - "\\b(qa|quality assurance|test) (engineer|analyst)\\b"
+      - "\\b(data|systems|technical) analyst\\b"
+    excludeRegex:
+      - "\\b(senior|sr\\.?|lead|manager|director|head)\\b"
+      - "\\b(sales|marketing|account|recruit\\w*|finance|financial|legal|people|hr|payroll|accounting|tax|procurement|brand|content|design|clinical|medical|nurse)\\b"
+      - "\\b(compliance|kyc|fraud|risk|trust|safety|billing|deal|ads|value|policy|renewals?)\\b"
+      - "\\b(cdl|cnc|press brake|forklift|machine operator|welding|warehouse|construction|social|learning partner)\\b"
+
   swe:
-    mode: watch
+    mode: active  # 2026-11-23: was watch; the LLM score keeps out roles that need production coding
     titleRegex:
       - "\\bsoftware engineer\\b"
       - "\\bsoftware developer\\b"
       - "\\b(frontend|front-end|front end) (engineer|developer)\\b"
       - "\\bfull[- ]?stack (engineer|developer)\\b"
     excludeRegex:
-      - "\\bsenior\\b"
+      - "\\b(senior|sr\\.?|lead|founding)\\b"
+      - "\\b(ii|iii|iv|[2-5])\\b"
       - "\\b(ml|machine learning|ios|android|embedded|firmware|compiler|kernel|graphics)\\b"

@@ -24,7 +24,7 @@ const help = `roleradar
   poll [--dry] [--no-score]                 one polling cycle (dry = no Telegram)
   matches [status,...]                      list stored matches (default: new,sent)
   digest [hours] [--dry]                    what accumulated in the last N hours (default 24); sends to Telegram unless --dry
-  backlog [--dry] [--alert-min=8] [--alerts=15]
+  backlog [--dry] [--alert-min=8] [--alerts=15] [--max-age-days=N]
                                             one-off: match every open job under the current tracks, score the unscored,
                                             send the best as alerts and the rest as one summary (file store; stop poll + bot first)
   bot                                       long-poll Telegram for button presses (local dev)
@@ -129,7 +129,8 @@ async function main(): Promise<void> {
       if (!(store instanceof FileStore)) throw new Error("backlog needs STORE=file");
       const num = (name: string, d: number) => Number(args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? d);
       const dry = args.includes("--dry");
-      const res = await runBacklog(store, { notify: dry ? null : telegram(), alertMin: num("alert-min", 8), maxAlerts: num("alerts", 15), log: console.log });
+      const maxAge = args.find((a) => a.startsWith("--max-age-days="));
+      const res = await runBacklog(store, { notify: dry ? null : telegram(), alertMin: num("alert-min", 8), maxAlerts: num("alerts", 15), maxAgeDays: maxAge ? num("max-age-days", 0) : undefined, log: console.log });
       console.log(`\n${res.boards} boards, ${res.scored} scored, ${res.passing.length} pass the threshold, ${res.alerted} sent as alerts`);
       for (const m of res.passing.slice(0, 60)) console.log(`  ${m.score} ${m.company.name}: ${m.job.title} (${m.job.location ?? "?"})`);
       if (res.failed.length) console.log(`failed: ${res.failed.join("; ")}`);

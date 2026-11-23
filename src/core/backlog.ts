@@ -19,6 +19,8 @@ export interface BacklogOptions {
   notify: Telegram | null; // null = dry run, nothing sent and statuses untouched
   alertMin: number; // score from which a match gets its own alert
   maxAlerts: number;
+  /** Only postings published within this many days (ATS publish date; jobs without one are skipped). */
+  maxAgeDays?: number;
   concurrency?: number;
   log?: (msg: string) => void;
 }
@@ -61,7 +63,12 @@ export async function runBacklog(store: FileStore, opts: BacklogOptions): Promis
           if (r?.description && !job.description) job.description = r.description; // the file drops unmatched descriptions
           const existing = store.matchForJob(job.id);
           if (existing && existing.status !== "watched") continue; // already in Telegram or decided
+          if (existing && existing.score != null) continue; // scored (and summarized) by an earlier backlog run
           if (!titleCandidate(job, tracks)) continue;
+          if (opts.maxAgeDays != null) {
+            const t = job.postedAt ? Date.parse(job.postedAt) : NaN;
+            if (!Number.isFinite(t) || Date.now() - t > opts.maxAgeDays * 86_400_000) continue;
+          }
           await enrichJob(c, job);
           const hits = matchTracks(job, tracks).filter((t) => t.mode === "active");
           if (!hits.length) continue;
@@ -95,8 +102,9 @@ export async function runBacklog(store: FileStore, opts: BacklogOptions): Promis
   const alerts = result.passing.filter((m) => (m.score ?? 0) >= opts.alertMin).slice(0, opts.maxAlerts);
   const rest = result.passing.filter((m) => !alerts.includes(m));
   const header =
-    `🗂 <b>Backlog</b>: ${result.passing.length} open roles that RoleRadar had missed (old location/title rules, ` +
-    `new boards) score ${Math.min(...result.passing.map(threshold), 6)}+.` +
+    `🗂 <b>Backlog</b>: ${result.passing.length} open roles` +
+    (opts.maxAgeDays != null ? ` posted in the last ${opts.maxAgeDays} days` : "") +
+    ` that had not reached Telegram (new rules, tracks or boards) score ${Math.min(...result.passing.map(threshold), 6)}+.` +
     (alerts.length ? ` The top ${alerts.length} follow as separate alerts with buttons.` : "") +
     (rest.length ? ` The rest below; use /prep &lt;link&gt; for any of them.` : "");
   const LIST_MAX = 80; // about three Telegram messages

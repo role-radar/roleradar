@@ -151,3 +151,39 @@ companies:
   - { name: "Workiva", ats: workday, slug: workiva.wd503.myworkdayjobs.com/workiva/careers }
   - { name: "Zendesk", ats: workday, slug: zendesk.wd1.myworkdayjobs.com/zendesk/zendesk }
   - { name: "ServiceNow", ats: smartrecruiters, slug: "ServiceNow?country=us" }
+  # --- 2026-11-23: added after Danil applied to an Artech contract role that is likely at Zoox ---
+  - { name: "Zoox", ats: lever, slug: zoox }
+  # --- 2026-11-23: boards for the `entry` track (bridge jobs: operators, tech/DC operations, IT support, junior roles) ---
+  # Autonomy, robotics, drones
+  - { name: "Nuro", ats: greenhouse, slug: nuro }
+  - { name: "Motional", ats: greenhouse, slug: motional }
+  - { name: "Zipline", ats: greenhouse, slug: flyzipline }
+  - { name: "Figure AI", ats: greenhouse, slug: figureai }
+  - { name: "Skydio", ats: ashby, slug: skydio }
+  - { name: "Waabi", ats: lever, slug: waabi }
+  - { name: "Kodiak Robotics", ats: greenhouse, slug: kodiak }
+  - { name: "Waymo", ats: greenhouse, slug: waymo }
+  - { name: "Wayve", ats: ashby, slug: wayve }
+  - { name: "May Mobility", ats: greenhouse, slug: maymobility }
+  - { name: "Agility Robotics", ats: greenhouse, slug: agilityrobotics }
+  - { name: "Applied Intuition", ats: ashby, slug: applied }
+  # Data centers and GPU clouds
+  - { name: "CoreWeave", ats: greenhouse, slug: coreweave }
+  - { name: "Crusoe", ats: ashby, slug: crusoe }
+  - { name: "Lambda", ats: ashby, slug: lambda }
+  - { name: "Nebius", ats: greenhouse, slug: nebius }
+  - { name: "Vultr", ats: ashby, slug: vultr }
+  - { name: "DigitalOcean", ats: greenhouse, slug: digitalocean98 }
+  # Consumer and fintech with large ops / IT teams
+  - { name: "Lyft", ats: greenhouse, slug: lyft }
+  - { name: "DoorDash", ats: greenhouse, slug: doordashusa }
+  - { name: "Airbnb", ats: greenhouse, slug: airbnb }
+  - { name: "Block", ats: greenhouse, slug: block }
+  - { name: "Coinbase", ats: greenhouse, slug: coinbase }
+  # AI training / evaluation and data companies (remote contract work is common)
+  - { name: "Surge AI", ats: ashby, slug: surge-ai }
+  - { name: "Mercor", ats: ashby, slug: mercor }
+  - { name: "Handshake", ats: ashby, slug: handshake }
+  - { name: "Labelbox", ats: greenhouse, slug: labelbox }
+  - { name: "Invisible Technologies", ats: greenhouse, slug: invisibletech }
+  - { name: "Snorkel AI", ats: greenhouse, slug: snorkelai }
