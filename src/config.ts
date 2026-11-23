@@ -30,6 +30,7 @@ const TrackSchema = z.object({
   remoteOk: z.boolean().optional(),
   scoreThreshold: z.number().int().min(1).max(10).optional(),
   resumeText: z.string().nullable().optional(),
+  dropCitizenOnly: z.boolean().optional(),
 });
 
 const TracksFileSchema = z.object({
@@ -39,6 +40,7 @@ const TracksFileSchema = z.object({
       scoreThreshold: z.number().int().min(1).max(10).default(6),
       locations: z.array(z.string()).default([]),
       excludeRegex: z.array(z.string()).default([]),
+      dropCitizenOnly: z.boolean().default(false),
     })
     .optional(),
   tracks: z.record(z.string(), TrackSchema),
@@ -46,7 +48,7 @@ const TracksFileSchema = z.object({
 
 export function loadTracksFile(file = resolve(ROOT, "config/tracks.yaml")): Track[] {
   const parsed = TracksFileSchema.parse(parse(readFileSync(file, "utf8")));
-  const d = { remoteOk: true, scoreThreshold: 6, locations: [] as string[], excludeRegex: [] as string[], ...parsed.defaults };
+  const d = { remoteOk: true, scoreThreshold: 6, locations: [] as string[], excludeRegex: [] as string[], dropCitizenOnly: false, ...parsed.defaults };
   return Object.entries(parsed.tracks).map(([key, t]) => ({
     key,
     mode: t.mode,
@@ -56,6 +58,7 @@ export function loadTracksFile(file = resolve(ROOT, "config/tracks.yaml")): Trac
     remoteOk: t.remoteOk ?? d.remoteOk,
     scoreThreshold: t.scoreThreshold ?? d.scoreThreshold,
     resumeText: t.resumeText ?? null,
+    dropCitizenOnly: t.dropCitizenOnly ?? d.dropCitizenOnly,
   }));
 }
 
@@ -63,7 +66,7 @@ const CompaniesFileSchema = z.object({
   companies: z.array(
     z.object({
       name: z.string(),
-      ats: z.enum(["greenhouse", "lever", "ashby"]),
+      ats: z.enum(["greenhouse", "lever", "ashby", "workday", "smartrecruiters"]),
       slug: z.string(),
       active: z.boolean().default(true),
     }),

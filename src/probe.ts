@@ -1,4 +1,4 @@
-import { adapters, parseAtsUrl } from "./ats/index.js";
+import { adapters, GUESSABLE, parseAtsUrl } from "./ats/index.js";
 import type { AtsType } from "./types.js";
 
 export interface ProbeHit {
@@ -28,7 +28,7 @@ export async function probe(input: string): Promise<ProbeHit[]> {
     return jobs ? [{ ...fromUrl, jobs: jobs.length }] : [];
   }
   const hits: ProbeHit[] = [];
-  const tries = slugCandidates(input).flatMap((slug) => (Object.keys(adapters) as AtsType[]).map((ats) => ({ ats, slug })));
+  const tries = slugCandidates(input).flatMap((slug) => GUESSABLE.map((ats) => ({ ats, slug })));
   await Promise.all(
     tries.map(async ({ ats, slug }) => {
       const jobs = await adapters[ats].fetchJobs(slug).catch(() => null);

@@ -1,5 +1,6 @@
 import { getAdapter } from "../ats/index.js";
-import { matchTracks } from "../filter.js";
+import { matchTracks, titleCandidate } from "../filter.js";
+import { enrichJob } from "./enrich.js";
 import type { Store, MatchRow } from "../store/index.js";
 import type { Company, Job, PollRun, Track } from "../types.js";
 import { scoreMatch, scoringEnabled } from "./score.js";
@@ -80,6 +81,8 @@ export async function runCycle(store: Store, opts: CycleOptions = {}): Promise<C
 }
 
 async function handleNewJob(store: Store, company: Company, job: Job, tracks: Track[], opts: CycleOptions, result: CycleResult): Promise<void> {
+  if (!titleCandidate(job, tracks)) return;
+  await enrichJob(company, job); // Workday / SmartRecruiters: description and full location come per posting
   const hits = matchTracks(job, tracks);
   if (!hits.length) return;
   // Prefer an active track when several match; one match per job.

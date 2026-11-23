@@ -1,4 +1,14 @@
-# HANDOFF: состояние на 2026-11-18
+# HANDOFF: состояние на 2026-11-23
+
+## Охват и фильтр (2026-11-23)
+- **Фильтр локаций** (`src/filter.ts`, `isUSLocation`): узнаёт штаты, коды штатов («Austin, TX», «US-CA-Menlo Park», «Remote - CA»), крупные города США и «United States/USA/AMER». Вакансия с несколькими локациями проходит, если хоть одна в США («Toronto; New York»); гео-исключения тогда применяются только к названию. До правки белый список терял San Francisco, Seattle, Chicago, Boston, McLean и т. п.: на 96 бордах 316 совпадений → 514.
+- **Greenhouse**: к `location.name` добавляются `offices` (у Cloudflare там «Hybrid», а города в offices).
+- **Гражданство и допуск** (`dropCitizenOnly: true` в `tracks.yaml`, `citizenOnlyReason`): по тексту вакансии скрываются роли, где нужны U.S. citizenship или security clearance; «U.S. person», ITAR/export control, «citizen or green card», «clearance is not required / is a plus» остаются. Только для файлового store (в Supabase поле не хранится).
+- **Треки**: новые названия (Deployed Engineer, Deployment Strategist, Post Sales Engineer/Consultant, Technical Consultant, Consultant Professional Services, Customer/Developer Success Engineer, Applied AI Architect); «Post Sales Engineer» больше не отсекается как sales; `pre[- ]?sales` исключается и в support-l3; «Internships» исключается.
+- **Новые ATS**: `workday` (slug `host/tenant/site` со страницы карьеры; POST `/wday/cxs/{tenant}/{site}/jobs`, пауза 1,2 с, повтор на 429; через undici `fetch` хосты `*.myworkdayjobs.com` отвечают 429 на первый же запрос, поэтому `requestJson` идёт через `node:https`) и `smartrecruiters` (публичный Posting API, slug `Company[?country=us]`). У обоих список без описаний: `fetchDetails` вызывается лениво (`src/core/enrich.ts`) только для вакансий, совпавших по названию, при опросе, в `filter`, в пакете и в `backlog`. `probe` угадывает только greenhouse/lever/ashby/smartrecruiters.
+- **Компании**: +40 (список под Solutions Architect → FDE): AI с FDE, софт для банков и страховых, ECM/BPM/интеграции, enterprise SaaS; из них 6 на Workday (Alkami, Q2, Guidewire, BlackLine, Workiva, Zendesk) и ServiceNow на SmartRecruiters. Всего 138 (136 активных).
+- **`backlog`** (разовая команда): проходит все открытые вакансии по текущим правилам, создаёт недостающие совпадения, оценивает неоценённые, лучшие (≥8, до 15) шлёт обычными алертами с кнопками, остальные с порогом 6+ одной сводкой (до 80 строк). Нужна потому, что опрос сопоставляет вакансию только при первом появлении, а первый опрос новой компании молча пишет всё в `watched`. Запускать при остановленных `roleradar-poll.timer` и `roleradar-bot` (общий state.json). Сухой прогон 2026-11-23 на копии локального state: 136 бордов, 0 ошибок, 105 с без оценки, около 860 кандидатов.
+
 
 ## Пакеты откликов (2026-11-18)
 Решение Данила 2026-11-18: бот готовит пакет под вакансию, отправляет Данил сам. Автоотправки нет и не планируется.
@@ -20,7 +30,7 @@
 - Смотреть, что накапало: в Telegram боту `@roradar_bot` команды `/recent [часы] [строк]` (по умолчанию 24 ч, 15 строк), `/night` (12 ч), `/stats`; утром в 07:30 по Белграду приходит дайджест за сутки (`roleradar-digest.timer`). С ноутбука: `ssh NL 'cd /opt/roleradar && sudo -u roleradar npm run cli --silent -- digest 12 --dry'`.
 - Известное ограничение файлового хранилища: бот и опрос пишут один JSON из разных процессов. Бот перечитывает файл на каждое обновление, но нажатие кнопки во время цикла опроса (~45 с каждые 15 мин) может быть перезаписано. Лечится переходом на Supabase store.
 - journald на VPS ограничен 200 MB (`/etc/systemd/journald.conf.d/cap.conf`, 2026-11-08, по команде Данила).
-- Следующие шаги: смотреть первые дни на шум/порог (`scoreThreshold: 6` в `config/tracks.yaml`); добавлять борды через `npm run probe` + `config/companies.yaml` + rsync; перепроверить Shield AI; Workday-компании (Rapid7, Malwarebytes, Hyland, Rubrik-подобные) по-прежнему вне охвата.
+- Следующие шаги (2026-11-08): смотреть первые дни на шум/порог (`scoreThreshold: 6` в `config/tracks.yaml`); добавлять борды через `npm run probe` + `config/companies.yaml` + rsync; перепроверить Shield AI. Workday и SmartRecruiters с 2026-11-23 читаются; iCIMS (Hyland, Docusign, Avalara, Atlassian) пока нет.
 
 ## Предыдущее состояние (2026-11-04)
 

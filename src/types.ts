@@ -1,4 +1,4 @@
-export type AtsType = "greenhouse" | "lever" | "ashby";
+export type AtsType = "greenhouse" | "lever" | "ashby" | "workday" | "smartrecruiters";
 
 export interface Company {
   id: string; // uuid in Supabase; `${ats}:${slug}` in file store
@@ -40,6 +40,7 @@ export interface Track {
   remoteOk: boolean; // remote postings pass regardless of `locations`
   scoreThreshold: number; // 1..10, matches below are stored but not sent
   resumeText: string | null; // used by the scorer; falls back to the default resume
+  dropCitizenOnly?: boolean; // drop postings that require U.S. citizenship or a security clearance (file store only)
 }
 
 export interface Match {
@@ -54,6 +55,12 @@ export interface AtsAdapter {
   type: AtsType;
   boardUrl(slug: string): string;
   fetchJobs(slug: string): Promise<RawJob[]>;
+  /**
+   * Boards whose list endpoint has no description (Workday, SmartRecruiters) fetch one posting here.
+   * Called lazily, only for jobs whose title already matches a track. Returns the job with description,
+   * full location and canonical URL filled in.
+   */
+  fetchDetails?(slug: string, job: RawJob): Promise<RawJob>;
 }
 
 export interface PollRun {

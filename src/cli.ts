@@ -1,7 +1,10 @@
 #!/usr/bin/env tsx
 import { loadEnv, loadTracksFile, loadCompaniesFile } from "./config.js";
 import { getAdapter } from "./ats/index.js";
-import { matchTracks } from "./filter.js";
+import { matchTracks, titleCandidate } from "./filter.js";
+import { enrichJob } from "./core/enrich.js";
+import { runBacklog } from "./core/backlog.js";
+import { FileStore } from "./store/file.js";
 import { makeStore, SupabaseStore } from "./store/index.js";
 import { runCycle } from "./core/poll.js";
 import { probe } from "./probe.js";
@@ -15,12 +18,15 @@ loadEnv();
 const [cmd, ...args] = process.argv.slice(2);
 
 const help = `roleradar
-  adapter <greenhouse|lever|ashby> <slug>   fetch a board and print a summary
+  adapter <ats> <slug>                      fetch a board and print a summary (ats: greenhouse|lever|ashby|workday|smartrecruiters)
   probe <company name | ATS url> [...]      find the ATS board(s) for a company
-  filter <greenhouse|lever|ashby> <slug>    fetch a board and show which tracks each job hits
+  filter <ats> <slug>                       fetch a board and show which tracks each job hits
   poll [--dry] [--no-score]                 one polling cycle (dry = no Telegram)
   matches [status,...]                      list stored matches (default: new,sent)
   digest [hours] [--dry]                    what accumulated in the last N hours (default 24); sends to Telegram unless --dry
+  backlog [--dry] [--alert-min=8] [--alerts=15]
+                                            one-off: match every open job under the current tracks, score the unscored,
+                                            send the best as alerts and the rest as one summary (file store; stop poll + bot first)
   bot                                       long-poll Telegram for button presses (local dev)
   sync:config                               push config/tracks.yaml + companies.yaml to Supabase
   prep [list]                               application-package queue
@@ -88,6 +94,7 @@ async function main(): Promise<void> {
       const jobs = await getAdapter(ats).fetchJobs(slug);
       let hit = 0;
       for (const j of jobs) {
+        if (titleCandidate(j, tracks)) await enrichJob({ ats: ats as never, slug }, j);
         const t = matchTracks(j, tracks);
         if (t.length) { hit++; console.log(`  [${t.map((x) => x.key).join(",")}] ${j.title}  (${j.location ?? "?"})`); }
       }
@@ -115,6 +122,17 @@ async function main(): Promise<void> {
       console.log(text.replace(/<[^>]+>/g, ""));
       const tg = telegram();
       if (!args.includes("--dry") && tg) await tg.sendText(text);
+      break;
+    }
+    case "backlog": {
+      const store = makeStore();
+      if (!(store instanceof FileStore)) throw new Error("backlog needs STORE=file");
+      const num = (name: string, d: number) => Number(args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? d);
+      const dry = args.includes("--dry");
+      const res = await runBacklog(store, { notify: dry ? null : telegram(), alertMin: num("alert-min", 8), maxAlerts: num("alerts", 15), log: console.log });
+      console.log(`\n${res.boards} boards, ${res.scored} scored, ${res.passing.length} pass the threshold, ${res.alerted} sent as alerts`);
+      for (const m of res.passing.slice(0, 60)) console.log(`  ${m.score} ${m.company.name}: ${m.job.title} (${m.job.location ?? "?"})`);
+      if (res.failed.length) console.log(`failed: ${res.failed.join("; ")}`);
       break;
     }
     case "bot": {

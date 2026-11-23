@@ -2,6 +2,7 @@ import type { MatchRow, Store } from "../store/types.js";
 import type { AtsType, Company, Job, RawJob } from "../types.js";
 import { getAdapter, parseAtsUrl } from "../ats/index.js";
 import { fetchJson } from "../ats/http.js";
+import { enrichJob } from "../core/enrich.js";
 import type { PrepItem } from "./queue.js";
 
 /**
@@ -98,6 +99,7 @@ export async function envelopeFor(store: Store, item: PrepItem): Promise<Envelop
       const jobs = await getAdapter(ats.ats).fetchJobs(ats.slug);
       const fresh = jobs.find((j) => j.url === item.url || (ext && j.externalId === ext) || (job && j.externalId === job.externalId));
       if (fresh) {
+        await enrichJob(ats, fresh);
         job = fresh;
         const known = (await store.listCompanies(false)).find((c) => c.ats === ats.ats && c.slug === ats.slug);
         company ??= { name: known?.name ?? ats.slug, ats: ats.ats, slug: ats.slug };

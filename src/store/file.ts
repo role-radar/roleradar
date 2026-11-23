@@ -138,6 +138,17 @@ export class FileStore implements Store {
     this.save();
   }
 
+  /** Open jobs of one company, as live objects (mutations are saved with the next write). For `backlog`. */
+  openJobs(companyId: string): Job[] {
+    return this.state.jobs.filter((j) => j.companyId === companyId && !j.closedAt);
+  }
+
+  /** The match for a job, if any (one match per job). For `backlog`. */
+  matchForJob(jobId: string): MatchRow | null {
+    const m = this.state.matches.find((x) => x.jobId === jobId);
+    return m ? this.hydrate(m) : null;
+  }
+
   private hydrate(m: State["matches"][number]): MatchRow {
     const job = this.state.jobs.find((j) => j.id === m.jobId)!;
     const company = this.state.companies.find((c) => c.id === job.companyId)!;

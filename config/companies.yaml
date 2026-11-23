@@ -105,3 +105,49 @@ companies:
   - { name: "Intercom", ats: greenhouse, slug: intercom }
   - { name: "Gainsight", ats: ashby, slug: gainsight }
   - { name: "Vitally", ats: ashby, slug: vitally }
+  # --- 2026-11-23: target list for Solutions Architect -> FDE; slugs checked with probe/filter ---
+  # workday slug = host/tenant/site from the careers link; smartrecruiters slug = company id [?list filters]
+  # AI companies with FDE / applied AI roles
+  - { name: "Anthropic", ats: greenhouse, slug: anthropic }
+  - { name: "OpenAI", ats: ashby, slug: openai }
+  - { name: "Glean", ats: greenhouse, slug: gleanwork }
+  - { name: "Writer", ats: ashby, slug: writer }
+  - { name: "Cresta", ats: greenhouse, slug: cresta }
+  - { name: "Harvey", ats: ashby, slug: harvey }
+  - { name: "ElevenLabs", ats: ashby, slug: elevenlabs }
+  - { name: "LangChain", ats: ashby, slug: langchain }
+  - { name: "Together AI", ats: greenhouse, slug: togetherai }
+  - { name: "Palantir", ats: lever, slug: palantir }
+  - { name: "Hebbia", ats: ashby, slug: hebbia-ai }
+  - { name: "Baseten", ats: ashby, slug: baseten }
+  - { name: "Cohere", ats: ashby, slug: cohere }
+  - { name: "Decagon", ats: ashby, slug: decagon }
+  - { name: "Rogo", ats: ashby, slug: rogo }
+  # Software for banks and insurers
+  - { name: "Alloy", ats: greenhouse, slug: alloy }
+  - { name: "Thought Machine", ats: ashby, slug: thought-machine }
+  - { name: "Blend", ats: greenhouse, slug: blend }
+  - { name: "MeridianLink", ats: ashby, slug: meridianlink }
+  - { name: "nCino", ats: greenhouse, slug: ncinoinc }
+  - { name: "Bottomline", ats: greenhouse, slug: bottomlinetechnologies }
+  - { name: "Alkami", ats: workday, slug: alkami.wd12.myworkdayjobs.com/alkami/Alkami }
+  - { name: "Q2", ats: workday, slug: q2ebanking.wd5.myworkdayjobs.com/q2ebanking/Q2 }
+  - { name: "Guidewire", ats: workday, slug: wd5.myworkdaysite.com/guidewire/external }
+  # ECM / BPM / integration / data platforms
+  - { name: "Box", ats: greenhouse, slug: boxinc }
+  - { name: "Camunda", ats: ashby, slug: camunda }
+  - { name: "Temporal", ats: ashby, slug: temporal }
+  - { name: "SnapLogic", ats: lever, slug: snaplogic }
+  - { name: "Boomi", ats: greenhouse, slug: boomilp }
+  - { name: "Snowflake", ats: ashby, slug: snowflake }
+  - { name: "Redis", ats: ashby, slug: redis }
+  - { name: "WorkOS", ats: ashby, slug: workos }
+  - { name: "Grafana Labs", ats: greenhouse, slug: grafanalabs }
+  # Enterprise SaaS with implementation and solutions architect teams
+  - { name: "Zuora", ats: greenhouse, slug: zuora }
+  - { name: "Navan", ats: greenhouse, slug: tripactions }
+  - { name: "Veeva Systems", ats: lever, slug: veeva }
+  - { name: "BlackLine", ats: workday, slug: blackline.wd108.myworkdayjobs.com/blackline/BlackLineCareers }
+  - { name: "Workiva", ats: workday, slug: workiva.wd503.myworkdayjobs.com/workiva/careers }
+  - { name: "Zendesk", ats: workday, slug: zendesk.wd1.myworkdayjobs.com/zendesk/zendesk }
+  - { name: "ServiceNow", ats: smartrecruiters, slug: "ServiceNow?country=us" }

@@ -1,3 +1,5 @@
+import { request } from "node:https";
+
 export class HttpError extends Error {
   constructor(
     public status: number,
@@ -18,5 +20,52 @@ export async function fetchJson<T>(url: string, timeoutMs = 90_000): Promise<T> 
     return (await res.json()) as T;
   } finally {
     clearTimeout(t);
+  }
+}
+
+export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** One HTTPS request through node:https. Workday answers 429 to undici's fetch on *.myworkdayjobs.com but not to this. */
+function httpsJson(url: string, method: "GET" | "POST", body: string | undefined, timeoutMs: number): Promise<{ status: number; retryAfter: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const req = request(
+      url,
+      {
+        method,
+        headers: {
+          accept: "application/json",
+          "user-agent": UA,
+          ...(body !== undefined ? { "content-type": "application/json", "content-length": Buffer.byteLength(body) } : {}),
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let text = "";
+        res.setEncoding("utf8");
+        res.on("data", (c: string) => (text += c));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, retryAfter: Number(res.headers["retry-after"]) || 0, text }));
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error(`timeout after ${timeoutMs} ms for ${url}`)));
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
+/** JSON request with a body and polite retries on 429 / 5xx (Workday rate-limits bursts). */
+export async function requestJson<T>(
+  url: string,
+  opts: { method?: "GET" | "POST"; body?: unknown; timeoutMs?: number; retries?: number } = {},
+): Promise<T> {
+  const retries = opts.retries ?? 3;
+  const body = opts.body !== undefined ? JSON.stringify(opts.body) : undefined;
+  for (let attempt = 0; ; attempt++) {
+    const r = await httpsJson(url, opts.method ?? "GET", body, opts.timeoutMs ?? 90_000);
+    if ((r.status === 429 || r.status >= 500) && attempt < retries) {
+      await sleep(Math.min(r.retryAfter * 1000 || 3000 * 2 ** attempt, 60_000));
+      continue;
+    }
+    if (r.status < 200 || r.status >= 300) throw new HttpError(r.status, url);
+    return JSON.parse(r.text) as T;
   }
 }

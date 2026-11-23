@@ -23,7 +23,9 @@ export const greenhouse: AtsAdapter = {
       `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(slug)}/jobs?content=true`,
     );
     return (data.jobs ?? []).map((j): RawJob => {
-      const location = j.location?.name?.trim() || null;
+      // location.name is often generic ("Hybrid", "Distributed"); the cities live in `offices`.
+      const parts = [j.location?.name?.trim(), ...(j.offices ?? []).map((o) => o.name?.trim())].filter((x): x is string => !!x);
+      const location = [...new Set(parts)].join("; ") || null;
       return {
         externalId: String(j.id),
         title: j.title.trim(),

@@ -4,7 +4,12 @@
 defaults:
   remoteOk: true
   scoreThreshold: 6
+  # Drop postings that require U.S. citizenship or a security clearance (the candidate holds a green card).
+  # "U.S. person" / ITAR / export-control postings and "citizen or green card" stay. See citizenOnlyReason in src/filter.ts.
+  dropCitizenOnly: true
   # Case-insensitive substrings. Empty list = any location. Remote postings pass when remoteOk.
+  # U.S. states, state codes ("Austin, TX", "US-CA-...") and large U.S. cities are recognised in src/filter.ts
+  # (isUSLocation), so this list only needs extras.
   locations:
     - "United States"
     - "USA"
@@ -25,12 +30,13 @@ defaults:
     - "Remote"
   # Drop anywhere: non-US and clearly off-profile.
   excludeRegex:
-    - "\\b(intern|internship|new grad|graduate|apprentice)\\b"
+    - "\\b(interns?|internships?|new grad|graduate|apprentice)\\b"
     - "\\b(director|vp|vice president|head of|chief)\\b"
     - "\\b(staff|principal|distinguished)\\b"
     - "\\b(canada|toronto|vancouver|montreal|london|uk|ireland|dublin|berlin|munich|germany|paris|france|india|bangalore|bengaluru|hyderabad|pune|poland|warsaw|lisbon|portugal|spain|madrid|barcelona|amsterdam|netherlands|sydney|melbourne|australia|singapore|japan|tokyo|brazil|sao paulo|mexico|colombia|argentina|chile|israel|tel aviv|philippines|manila)\\b"
     - "\\b(switzerland|zurich|geneva|sweden|stockholm|nordics|denmark|copenhagen|norway|oslo|finland|helsinki|italy|milan|austria|vienna|belgium|brussels|czech|prague|romania|bucharest|hungary|budapest|serbia|belgrade|turkey|istanbul|uae|dubai|south africa|new zealand|korea|seoul|china|shanghai|beijing|hong kong|taiwan|vietnam|indonesia|thailand)\\b"
     - "\\b(emea|apac|latam|europe|european)\\b"
+    - "\\b(hamburg|frankfurt|cologne|stuttgart|herzliya|haifa|jerusalem|chennai|noida|gurugram|gurgaon|mumbai|delhi|kolkata|costa rica|lithuania|vilnius|bulgaria|sofia|estonia|tallinn|latvia|riga|ukraine|kyiv|malaysia|kuala lumpur|egypt|cairo|pakistan|peru|uruguay|guatemala|ontario|british columbia|quebec|alberta|calgary|ottawa|s[aã]o paulo|bogot[aá]|buenos aires|greece|athens|cyprus|croatia|slovakia|slovenia|armenia|yerevan|tbilisi|kazakhstan|saudi|riyadh|ksa|qatar|doha|morocco|nigeria|kenya)\\b"
 
 tracks:
   implementation:
@@ -45,9 +51,19 @@ tracks:
       - "\\bprofessional services (engineer|consultant)\\b"
       - "\\bdeployment (engineer|specialist)\\b"
       - "\\bforward deployed\\b"
+      # 2026-11-23: titles the track missed (LangChain, Palantir, Camunda, Blend, Box, Temporal, Anthropic)
+      - "\\bdeployed engineer\\b"
+      - "\\bdeployment strategist\\b"
+      - "\\bpost[- ]?sales (engineer|consultant|architect)\\b"
+      - "\\btechnical consultant\\b"
+      - "\\bconsultant,? professional services\\b"
+      - "\\bcustomer success engineer\\b"
+      - "\\bdeveloper success engineer\\b"
+      - "\\bapplied ai architect\\b"
     excludeRegex:
-      - "\\bsales (engineer|development)\\b"
-      - "\\bpre-?sales\\b"
+      # "Post Sales Engineer" is post-sale delivery, keep it
+      - "(?<!post[- ]?)\\bsales (engineer|development)\\b"
+      - "\\bpre[- ]?sales\\b"
 
   support-l3:
     mode: active
@@ -63,6 +79,7 @@ tracks:
     excludeRegex:
       - "\\bcustomer support (specialist|representative|agent)\\b"
       - "\\bhelp ?desk\\b"
+      - "\\bpre[- ]?sales\\b"
       - "\\bsenior (staff|principal)\\b"
 
   tpm:
