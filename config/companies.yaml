@@ -151,6 +151,8 @@ companies:
   - { name: "Workiva", ats: workday, slug: workiva.wd503.myworkdayjobs.com/workiva/careers }
   - { name: "Zendesk", ats: workday, slug: zendesk.wd1.myworkdayjobs.com/zendesk/zendesk }
   - { name: "ServiceNow", ats: smartrecruiters, slug: "ServiceNow?country=us" }
+  # --- 2026-11-25: Check Point (referral offer from an employee; watch for support / TAC / PS / implementation roles) ---
+  - { name: "Check Point", ats: smartrecruiters, slug: "CheckPointSoftwareTechnologies2?country=us" }
   # --- 2026-11-23: added after Danil applied to an Artech contract role that is likely at Zoox ---
   - { name: "Zoox", ats: lever, slug: zoox }
   # --- 2026-11-23: boards for the `entry` track (bridge jobs: operators, tech/DC operations, IT support, junior roles) ---
