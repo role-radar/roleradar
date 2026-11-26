@@ -66,7 +66,7 @@ const CompaniesFileSchema = z.object({
   companies: z.array(
     z.object({
       name: z.string(),
-      ats: z.enum(["greenhouse", "lever", "ashby", "workday", "smartrecruiters", "site"]),
+      ats: z.enum(["greenhouse", "lever", "ashby", "workday", "smartrecruiters", "site", "ibm"]),
       slug: z.string(),
       active: z.boolean().default(true),
     }),

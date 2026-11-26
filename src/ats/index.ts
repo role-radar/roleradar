@@ -5,8 +5,9 @@ import { ashby } from "./ashby.js";
 import { workday } from "./workday.js";
 import { smartrecruiters } from "./smartrecruiters.js";
 import { site, siteForUrl } from "./site.js";
+import { ibm } from "./ibm.js";
 
-export const adapters: Record<AtsType, AtsAdapter> = { greenhouse, lever, ashby, workday, smartrecruiters, site };
+export const adapters: Record<AtsType, AtsAdapter> = { greenhouse, lever, ashby, workday, smartrecruiters, site, ibm };
 
 /** Boards whose slug can be guessed from a company name (`probe`). Workday needs host/tenant/site from the careers page. */
 export const GUESSABLE: AtsType[] = ["greenhouse", "lever", "ashby", "smartrecruiters"];
@@ -55,6 +56,7 @@ export function parseAtsUrl(url: string): { ats: AtsType; slug: string } | null 
   if (host === "jobs.smartrecruiters.com" || host === "careers.smartrecruiters.com") {
     return parts[0] ? { ats: "smartrecruiters", slug: parts[0] } : null;
   }
+  if (host === "careers.ibm.com" || (host === "www.ibm.com" && u.pathname.startsWith("/careers"))) return { ats: "ibm", slug: "United States" };
   const profile = siteForUrl(u);
   if (profile) return { ats: "site", slug: profile };
   return null;

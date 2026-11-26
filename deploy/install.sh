@@ -7,6 +7,12 @@ mkdir -p data
 chown -R roleradar:roleradar /opt/roleradar
 chmod 600 .env
 sudo -u roleradar npm ci --no-audit --no-fund  # dev deps included: the services run TypeScript via tsx
+# Headless Chromium for careers sites behind a bot check (src/ats/browser.ts: IBM details, `render` profiles).
+# Outside /opt/roleradar so rsync --delete never removes it; system libraries via --with-deps (apt).
+if ! ls /opt/roleradar-browsers 2>/dev/null | grep -q '^chromium'; then
+  PLAYWRIGHT_BROWSERS_PATH=/opt/roleradar-browsers npx --yes playwright-core install --with-deps chromium
+  chmod -R a+rX /opt/roleradar-browsers
+fi
 cp deploy/roleradar-poll.service deploy/roleradar-poll.timer deploy/roleradar-bot.service deploy/roleradar-digest.service deploy/roleradar-digest.timer deploy/roleradar-watchdog.service deploy/roleradar-watchdog.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now roleradar-poll.timer roleradar-digest.timer roleradar-watchdog.timer roleradar-bot.service

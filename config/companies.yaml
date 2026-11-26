@@ -155,6 +155,12 @@ companies:
   - { name: "Check Point", ats: smartrecruiters, slug: "CheckPointSoftwareTechnologies2?country=us" }
   # --- 2026-11-26: Luxoft (DXC), own careers site; profile in config/sites.yaml (U.S. and "Anywhere" only) ---
   - { name: "Luxoft", ats: site, slug: luxoft }
+  # --- 2026-11-26: Deloitte US (Avature), three keyword searches; profiles in config/sites.yaml ---
+  - { name: "Deloitte", ats: site, slug: deloitte-solution-architect }
+  - { name: "Deloitte", ats: site, slug: deloitte-forward-deployed }
+  - { name: "Deloitte", ats: site, slug: deloitte-implementation }
+  # --- 2026-11-26: IBM (list: public search API; details: headless Chromium, careers.ibm.com has a bot check) ---
+  - { name: "IBM", ats: ibm, slug: "United States" }
   # --- 2026-11-23: added after Danil applied to an Artech contract role that is likely at Zoox ---
   - { name: "Zoox", ats: lever, slug: zoox }
   # --- 2026-11-23: boards for the `entry` track (bridge jobs: operators, tech/DC operations, IT support, junior roles) ---

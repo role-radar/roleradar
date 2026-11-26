@@ -8,6 +8,11 @@
 #   jsonAttr     HTML attribute with one JSON object per card (optional)
 #   fields       JSON keys in that object: title, url, location (list, joined), department
 #   keepLocation regex on the list's location text; other postings are dropped (optional)
+#   pageSize     step for "{offset}" in list (Avature: jobOffset=0,10,20...)
+#   browser      send a browser User-Agent (Avature sites do not answer bot UAs)
+#   defaultLocation  for single-country sites whose pages name no place
+#   render       open list and posting pages in headless Chromium (sites behind a bot check; slow, a few s/page)
+#   renderWaitFor    text that shows the rendered page has loaded
 # Without jsonAttr the adapter takes JSON-LD JobPosting objects from the list page, then plain links.
 # Descriptions always come from the posting page's JSON-LD JobPosting, lazily, for title matches only.
 #
@@ -25,3 +30,28 @@ sites:
       location: [city, location]
       department: subtitle
     keepLocation: "United States|^Anywhere$"
+
+  # Deloitte US (Avature, apply.deloitte.com): thousands of postings, so one profile per keyword search,
+  # 10 results per page via jobOffset. Plain bot UAs get no answer: browser: true. Works from the VPS;
+  # from a Serbian IP the site does not answer at all. Detail pages carry JSON-LD JobPosting.
+  deloitte-solution-architect:
+    list: "https://apply.deloitte.com/en_US/careers/SearchJobs/Solution%20Architect?jobOffset={offset}"
+    pageSize: 10
+    maxPages: 40
+    browser: true
+    defaultLocation: "United States"
+    link: "/careers/JobDetail/[^/?#]+/(\\d+)"
+  deloitte-forward-deployed:
+    list: "https://apply.deloitte.com/en_US/careers/SearchJobs/Forward%20Deployed?jobOffset={offset}"
+    pageSize: 10
+    maxPages: 20
+    browser: true
+    defaultLocation: "United States"
+    link: "/careers/JobDetail/[^/?#]+/(\\d+)"
+  deloitte-implementation:
+    list: "https://apply.deloitte.com/en_US/careers/SearchJobs/Implementation%20Engineer?jobOffset={offset}"
+    pageSize: 10
+    maxPages: 30
+    browser: true
+    defaultLocation: "United States"
+    link: "/careers/JobDetail/[^/?#]+/(\\d+)"

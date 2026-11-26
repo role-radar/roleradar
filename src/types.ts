@@ -1,4 +1,4 @@
-export type AtsType = "greenhouse" | "lever" | "ashby" | "workday" | "smartrecruiters" | "site";
+export type AtsType = "greenhouse" | "lever" | "ashby" | "workday" | "smartrecruiters" | "site" | "ibm";
 
 export interface Company {
   id: string; // uuid in Supabase; `${ats}:${slug}` in file store

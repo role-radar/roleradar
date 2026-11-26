@@ -24,11 +24,15 @@ export async function fetchJson<T>(url: string, timeoutMs = 90_000): Promise<T> 
 }
 
 /** Plain GET of a page (HTML careers sites without an API). */
-export async function fetchText(url: string, timeoutMs = 90_000): Promise<string> {
+const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+
+/** `browser`: send a browser User-Agent; some careers sites (Avature) do not answer an honest bot UA. */
+export async function fetchText(url: string, opts: { timeoutMs?: number; browser?: boolean } = {}): Promise<string> {
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  const t = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 90_000);
   try {
-    const res = await fetch(url, { headers: { accept: "text/html", "user-agent": UA }, signal: ctrl.signal });
+    const headers = { accept: "text/html", "accept-language": "en-US,en;q=0.9", "user-agent": opts.browser ? BROWSER_UA : UA };
+    const res = await fetch(url, { headers, signal: ctrl.signal });
     if (!res.ok) throw new HttpError(res.status, url);
     return await res.text();
   } finally {

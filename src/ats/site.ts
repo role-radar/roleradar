@@ -6,6 +6,7 @@ import { ROOT } from "../config.js";
 import type { AtsAdapter, RawJob } from "../types.js";
 import { decodeEntities, htmlToText } from "./html.js";
 import { fetchText, HttpError } from "./http.js";
+import { renderHtml } from "./browser.js";
 
 /**
  * Custom careers sites of large employers (no Greenhouse/Lever/Workday behind them).
@@ -20,8 +21,12 @@ import { fetchText, HttpError } from "./http.js";
  */
 
 const ProfileSchema = z.object({
-  list: z.string().url(), // "{page}" is replaced by 1, 2, ...; without it one page is read
+  list: z.string().url(), // "{page}" -> 1, 2, ...; "{offset}" -> 0, pageSize, 2*pageSize, ...; neither: one page
+  pageSize: z.number().int().min(1).default(10), // step for "{offset}"
   maxPages: z.number().int().min(1).max(200).default(20),
+  browser: z.boolean().default(false), // browser User-Agent (Avature sites ignore bot UAs)
+  render: z.boolean().default(false), // headless Chromium for list and posting pages (sites behind a bot check)
+  renderWaitFor: z.string().optional(), // text that appears once a rendered page has loaded
   link: z.string(), // regex for posting URLs (absolute or path); group 1, if any, is the posting id
   jsonAttr: z.string().optional(),
   fields: z
@@ -33,6 +38,7 @@ const ProfileSchema = z.object({
     })
     .default({ title: "title", url: "url", location: ["location"] }),
   keepLocation: z.string().optional(), // regex on the list's location text; postings without one are kept
+  defaultLocation: z.string().optional(), // single-country sites that name no place (Deloitte US): "United States"
 });
 type Profile = z.infer<typeof ProfileSchema>;
 
@@ -83,7 +89,7 @@ interface Ld {
   [k: string]: unknown;
 }
 
-function jobPostings(html: string): Ld[] {
+export function jobPostings(html: string): Ld[] {
   const out: Ld[] = [];
   const visit = (n: unknown) => {
     if (Array.isArray(n)) return n.forEach(visit);
@@ -118,7 +124,7 @@ function ldLocation(j: Ld): string | null {
   return [remote ? `Remote${applicant.length ? ` (${applicant.filter(Boolean).join(", ")})` : ""}` : null, where || null].filter(Boolean).join("; ") || null;
 }
 
-function ldSalary(j: Ld): string | null {
+export function ldSalary(j: Ld): string | null {
   const s = j.baseSalary as Record<string, unknown> | undefined;
   if (!s) return null;
   const v = (s.value ?? {}) as Record<string, unknown>;
@@ -128,7 +134,7 @@ function ldSalary(j: Ld): string | null {
   return `${get(s, "currency") ?? ""} ${lo}${hi && hi !== lo ? `–${hi}` : ""}${get(v, "unitText") ? ` per ${get(v, "unitText")!.toLowerCase()}` : ""}`.trim();
 }
 
-function ldDate(j: Ld): string | null {
+export function ldDate(j: Ld): string | null {
   const s = get(j, "datePosted");
   if (!s) return null;
   const d = new Date(/^\d{4}-\d{2}-\d{2} \d/.test(s) ? s.replace(" ", "T") + "Z" : s);
@@ -136,6 +142,10 @@ function ldDate(j: Ld): string | null {
 }
 
 // ---- adapter ----
+
+function pageUrl(p: Profile, page: number): string {
+  return p.list.replace("{page}", String(page)).replace("{offset}", String((page - 1) * p.pageSize));
+}
 
 function idOf(url: string, re: RegExp): string {
   const m = url.match(re);
@@ -190,23 +200,23 @@ function listJobs(html: string, pageUrl: string, p: Profile, linkRe: RegExp): Ra
 
 export const site: AtsAdapter = {
   type: "site",
-  boardUrl: (slug) => profile(slug).list.replace("{page}", "1"),
+  boardUrl: (slug) => pageUrl(profile(slug), 1),
   async fetchJobs(slug) {
     const p = profile(slug);
     const linkRe = new RegExp(p.link);
     const keep = p.keepLocation ? new RegExp(p.keepLocation, "i") : null;
     const seen = new Map<string, RawJob>();
-    const pages = p.list.includes("{page}") ? p.maxPages : 1;
+    const pages = /\{(page|offset)\}/.test(p.list) ? p.maxPages : 1;
     for (let page = 1; page <= pages; page++) {
-      const url = p.list.replace("{page}", String(page));
+      const url = pageUrl(p, page);
       let html: string;
       try {
-        html = await fetchText(url);
+        html = p.render ? await renderHtml(url, { waitFor: p.renderWaitFor }) : await fetchText(url, { browser: p.browser });
       } catch (e) {
         if (page > 1 && e instanceof HttpError && e.status === 404) break; // past the last page
         throw e;
       }
-      const found = listJobs(html, url, p, linkRe);
+      const found = listJobs(html, url, p, linkRe).map((j) => ({ ...j, location: j.location ?? p.defaultLocation ?? null }));
       let fresh = 0;
       for (const j of found) {
         if (seen.has(j.externalId)) continue; // cards are often rendered twice (desktop + mobile)
@@ -221,14 +231,16 @@ export const site: AtsAdapter = {
     }
     return [...seen.values()].filter((j) => j.title);
   },
-  async fetchDetails(_slug, job) {
-    const j = jobPostings(await fetchText(job.url))[0];
+  async fetchDetails(slug, job) {
+    const p = siteProfiles()[slug];
+    const html = p?.render ? await renderHtml(job.url, { waitFor: p.renderWaitFor }) : await fetchText(job.url, { browser: p?.browser });
+    const j = jobPostings(html)[0];
     if (!j) return job;
     return {
       ...job,
       description: htmlToText(get(j, "description")) ?? job.description,
       postedAt: ldDate(j) ?? job.postedAt,
-      location: job.location ?? ldLocation(j),
+      location: job.location && job.location !== siteProfiles()[slug]?.defaultLocation ? job.location : (ldLocation(j) ?? job.location),
       remote: j.jobLocationType === "TELECOMMUTE" ? true : job.remote,
       compensation: ldSalary(j) ?? job.compensation,
     };

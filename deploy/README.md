@@ -14,6 +14,7 @@ ssh NL 'bash /opt/roleradar/deploy/install.sh'
 - `roleradar-poll.timer` runs one cycle every 15 min; the first cycle stores a baseline and sends nothing.
 - `roleradar-digest.timer` sends a morning digest (last 24h) at 07:30 Belgrade.
 - `roleradar-watchdog.timer` (every 10 min, root, `deploy/watchdog.sh`): a finished poll within 45 min, at least 90% of boards answering, the poll timer active, the bot active and not restart-looping, `.env` readable by `roleradar`, disk under 90%. Problems go to Telegram when they start, every 3 h while they last, and when cleared. With `HEALTHCHECK_URL` set it pings healthchecks.io on success and `/fail` with the problem text otherwise; if the VPS dies the pings stop and healthchecks.io emails. Test the alert path: `ssh NL 'bash /opt/roleradar/deploy/watchdog.sh --test'`.
+- Headless Chromium for sites behind a bot check (IBM posting pages, `render: true` profiles in `config/sites.yaml`) lives in `/opt/roleradar-browsers`; `install.sh` installs it once (about 300 MB with system libraries).
 - `roleradar-bot.service` long-polls Telegram for the Prepare package / Applied / Skip buttons and `/recent [hours] [limit]`, `/night`, `/stats`, `/prep [url]`.
 - Application packages: the bot only queues them (`data/prep-queue.json`); a worker elsewhere takes them with
   `ssh NL 'cd /opt/roleradar && sudo -u roleradar npm run cli --silent -- prep claim'` and reports back with `prep done|fail <id>` (JSON on stdin).
