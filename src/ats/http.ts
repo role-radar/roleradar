@@ -23,6 +23,19 @@ export async function fetchJson<T>(url: string, timeoutMs = 90_000): Promise<T> 
   }
 }
 
+/** Plain GET of a page (HTML careers sites without an API). */
+export async function fetchText(url: string, timeoutMs = 90_000): Promise<string> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { headers: { accept: "text/html", "user-agent": UA }, signal: ctrl.signal });
+    if (!res.ok) throw new HttpError(res.status, url);
+    return await res.text();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** One HTTPS request through node:https. Workday answers 429 to undici's fetch on *.myworkdayjobs.com but not to this. */

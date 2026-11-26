@@ -1,0 +1,27 @@
+# Custom careers sites of large employers, read by the `site` adapter (src/ats/site.ts).
+# A company in companies.yaml uses one with `ats: site, slug: <profile name>`.
+#
+# Profile fields:
+#   list         list page URL; "{page}" becomes 1, 2, ... until a page brings nothing new
+#   maxPages     page limit (default 20)
+#   link         regex for posting URLs; group 1, if any, is the posting id
+#   jsonAttr     HTML attribute with one JSON object per card (optional)
+#   fields       JSON keys in that object: title, url, location (list, joined), department
+#   keepLocation regex on the list's location text; other postings are dropped (optional)
+# Without jsonAttr the adapter takes JSON-LD JobPosting objects from the list page, then plain links.
+# Descriptions always come from the posting page's JSON-LD JobPosting, lazily, for title matches only.
+#
+# Adding a site: open the list page source, find how cards and links look, write a profile,
+# then check it: npm run cli -- adapter site <profile>
+sites:
+  # Luxoft (DXC): ~1,300 postings worldwide, ~60 in the U.S.; one card = data-job='{"title","subtitle","city","location","url"}'.
+  luxoft:
+    list: "https://career.luxoft.com/jobs?perPage=1000&page={page}"
+    link: "/jobs/[a-z0-9-]+-(\\d+)$"
+    jsonAttr: data-job
+    fields:
+      title: title
+      url: url
+      location: [city, location]
+      department: subtitle
+    keepLocation: "United States|^Anywhere$"

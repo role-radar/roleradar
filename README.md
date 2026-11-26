@@ -49,6 +49,7 @@ The first poll of a company stores its open postings as a **baseline** and does 
 - `config/tracks.yaml`: role tracks. `mode: active` sends, `watch` collects silently (weekly/daily digest), `off` ignores.
   Regexes are case-insensitive and run against the title; `excludeRegex` also sees the location.
 - `config/companies.yaml`: boards to poll. Slugs ending in `?` are skipped until verified with `npm run probe`.
+- `config/sites.yaml`: profiles for custom careers sites of large employers (no standard ATS), used as `ats: site, slug: <profile>`. Postings come from the list page; descriptions from the posting's schema.org JobPosting JSON-LD. Check a new profile with `npm run cli -- adapter site <profile>`.
 - `config/resume.md` (git-ignored): resume text the scorer compares postings against.
 
 ## Layout

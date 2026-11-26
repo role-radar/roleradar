@@ -7,9 +7,9 @@ mkdir -p data
 chown -R roleradar:roleradar /opt/roleradar
 chmod 600 .env
 sudo -u roleradar npm ci --no-audit --no-fund  # dev deps included: the services run TypeScript via tsx
-cp deploy/roleradar-poll.service deploy/roleradar-poll.timer deploy/roleradar-bot.service deploy/roleradar-digest.service deploy/roleradar-digest.timer /etc/systemd/system/
+cp deploy/roleradar-poll.service deploy/roleradar-poll.timer deploy/roleradar-bot.service deploy/roleradar-digest.service deploy/roleradar-digest.timer deploy/roleradar-watchdog.service deploy/roleradar-watchdog.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now roleradar-poll.timer roleradar-digest.timer roleradar-bot.service
+systemctl enable --now roleradar-poll.timer roleradar-digest.timer roleradar-watchdog.timer roleradar-bot.service
 systemctl restart roleradar-bot.service
 systemctl list-timers "roleradar-*" --no-pager
 echo "installed. logs: journalctl -u roleradar-poll -u roleradar-bot -f"
