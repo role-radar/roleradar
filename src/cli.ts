@@ -11,7 +11,7 @@ import { probe } from "./probe.js";
 import { Telegram, formatMatch, matchKeyboard } from "./notify/telegram.js";
 import { runBot } from "./bot.js";
 import { buildDigest } from "./core/digest.js";
-import { claimPrep, enqueuePrep, failPrep, finishPrep, listPrep, retryPrep, type PrepItem, type PrepResult } from "./prep/queue.js";
+import { claimPrep, enqueuePrep, failPrep, finishPrep, listPrep, releasePrep, retryPrep, type PrepItem, type PrepResult } from "./prep/queue.js";
 import { envelopeFor } from "./prep/envelope.js";
 
 loadEnv();
@@ -35,6 +35,7 @@ const help = `roleradar
   prep done <id>   < result.json            worker: package built; notifies Telegram
   prep fail <id>   < {"error": "..."}       worker: attempt failed; requeued until the attempt limit
   prep retry <id>                           requeue a failed item
+  prep release <id> < {"note": "..."}       worker: could not run (usage limit); back to the queue, attempt not spent
 `;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -187,6 +188,12 @@ async function main(): Promise<void> {
           if (tg) await tg.sendText(`📦 <b>Package failed</b> after ${item.attempts} attempts: ${esc(item.error ?? "?")}\n<a href="${esc(item.url)}">Posting</a> · /prep retry ${item.id}`, item.telegramMessageId);
         } else await prepButton(tg, item, `📦 Queued (retry ${item.attempts + 1})`);
         console.log(`${item.status} ${item.id}`);
+      } else if (sub === "release") {
+        const { note } = JSON.parse((await readStdin()) || "{}") as { note?: string };
+        const item = releasePrep(id);
+        await prepButton(tg, item, `⏸ ${note ?? "Paused"}`);
+        if (tg && note) await tg.sendText(`⏸ <b>Packages paused</b>: ${esc(note)}. The queue resumes on its own.`, item.telegramMessageId);
+        console.log(`queued ${item.id}`);
       } else if (sub === "retry") {
         const item = retryPrep(id);
         console.log(item ? `queued ${item.id}` : `no failed item ${id}`);

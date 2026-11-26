@@ -143,6 +143,19 @@ export function failPrep(id: string, error: string): PrepItem {
   });
 }
 
+/**
+ * Give a claimed item back without spending an attempt: the worker could not run at all
+ * (Claude usage limit reached), which says nothing about the posting.
+ */
+export function releasePrep(id: string): PrepItem {
+  return withLock((items) => {
+    const item = items.find((x) => x.id === id);
+    if (!item) throw new Error(`prep item ${id} not found`);
+    Object.assign(item, { status: "queued", claimedAt: null, attempts: Math.max(0, item.attempts - 1) });
+    return { ...item };
+  });
+}
+
 /** Put a failed item back in the queue with a fresh attempt budget (/prep retry). */
 export function retryPrep(id: string): PrepItem | null {
   return withLock((items) => {
