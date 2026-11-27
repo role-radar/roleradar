@@ -197,3 +197,4 @@ companies:
   - { name: "Labelbox", ats: greenhouse, slug: labelbox }
   - { name: "Invisible Technologies", ats: greenhouse, slug: invisibletech }
   - { name: "Snorkel AI", ats: greenhouse, slug: snorkelai }
+  - { name: "Metriport", ats: ashby, slug: metriport } # 2026-11-27, Danil: Senior Implementation Engineer seen (skipped: React/Node stack)
