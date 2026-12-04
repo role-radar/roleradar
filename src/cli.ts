@@ -8,8 +8,8 @@ import { FileStore } from "./store/file.js";
 import { makeStore, SupabaseStore } from "./store/index.js";
 import { runCycle } from "./core/poll.js";
 import { probe } from "./probe.js";
-import { Telegram, formatMatch, matchKeyboard } from "./notify/telegram.js";
-import { runBot } from "./bot.js";
+import { Telegram, formatMatch, keyboardFor } from "./notify/telegram.js";
+import { prepLabel, runBot } from "./bot.js";
 import { buildDigest } from "./core/digest.js";
 import { claimPrep, enqueuePrep, failPrep, finishPrep, listPrep, releasePrep, retryPrep, type PrepItem, type PrepResult } from "./prep/queue.js";
 import { envelopeFor } from "./prep/envelope.js";
@@ -36,6 +36,9 @@ const help = `roleradar
   prep fail <id>   < {"error": "..."}       worker: attempt failed; requeued until the attempt limit
   prep retry <id>                           requeue a failed item
   prep release <id> < {"note": "..."}       worker: could not run (usage limit); back to the queue, attempt not spent
+  prep mark <application id> <applied|skipped|sent>
+                                            Job_US tracker status -> the alert's match and its buttons
+  buttons [--dry]                           redraw the buttons of every alert from the stored status
 `;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -49,7 +52,9 @@ async function readStdin(): Promise<string> {
 /** Update the alert's buttons; the alert may be gone or unchanged, which is not worth failing for. */
 async function prepButton(tg: Telegram | null, item: PrepItem, label: string): Promise<void> {
   if (!tg || !item.matchId || !item.telegramMessageId) return;
-  await tg.setKeyboard(item.telegramMessageId, matchKeyboard(item.matchId, label)).catch(() => {});
+  // A card already marked applied or skipped keeps its status buttons; the package state shows on unmarked cards.
+  const m = (await makeStore().listMatches({ limit: 100_000 })).find((x) => x.id === item.matchId);
+  await tg.setKeyboard(item.telegramMessageId, keyboardFor(item.matchId, m?.status ?? "sent", label)).catch(() => {});
 }
 
 function readyText(item: PrepItem, r: PrepResult): string {
@@ -151,6 +156,21 @@ async function main(): Promise<void> {
       console.log("tracks and companies synced");
       break;
     }
+    case "buttons": {
+      const dry = args.includes("--dry");
+      const tg = dry ? null : telegram();
+      const cards = (await makeStore().listMatches({ limit: 100_000 })).filter((m) => m.telegramMessageId);
+      let n = 0;
+      for (const m of cards) {
+        const rows = keyboardFor(m.id, m.status, prepLabel(m.id));
+        if (dry) { console.log(`${m.telegramMessageId} ${m.status.padEnd(8)} ${rows.flat().map((b) => b.text).join(" | ")}`); continue; }
+        // "message is not modified" and deleted messages are expected; Telegram allows ~30 edits a second.
+        await tg?.setKeyboard(m.telegramMessageId!, rows).then(() => n++).catch(() => {});
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      console.log(dry ? `${cards.length} cards` : `redrawn ${n} of ${cards.length} cards`);
+      break;
+    }
     case "prep": {
       const [sub = "list", id] = args;
       const tg = telegram();
@@ -194,6 +214,16 @@ async function main(): Promise<void> {
         await prepButton(tg, item, `⏸ ${note ?? "Paused"}`);
         if (tg && note) await tg.sendText(`⏸ <b>Packages paused</b>: ${esc(note)}. The queue resumes on its own.`, item.telegramMessageId);
         console.log(`queued ${item.id}`);
+      } else if (sub === "mark") {
+        const status = args[2];
+        if (!id || !["applied", "skipped", "sent"].includes(status ?? "")) throw new Error("usage: prep mark <application id> <applied|skipped|sent>");
+        const item = listPrep().filter((x) => x.result?.applicationId === id || x.id === id).at(-1);
+        if (!item?.matchId) { console.log(`no alert for ${id}`); break; }
+        const store = makeStore();
+        await store.updateMatch(item.matchId, { status: status as "applied" | "skipped" | "sent" });
+        const msg = item.telegramMessageId ?? (await store.listMatches({ limit: 100_000 })).find((x) => x.id === item.matchId)?.telegramMessageId;
+        if (tg && msg) await tg.setKeyboard(msg, keyboardFor(item.matchId, status, prepLabel(item.matchId))).catch(() => {});
+        console.log(`${status} ${id}`);
       } else if (sub === "retry") {
         const item = retryPrep(id);
         console.log(item ? `queued ${item.id}` : `no failed item ${id}`);

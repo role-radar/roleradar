@@ -20,12 +20,14 @@ export function formatMatch(m: MatchRow): string {
 /**
  * Buttons under an alert. `prep` is the label of the package row: "📦 Prepare" until a package is requested,
  * then its state ("📦 Queued", "📦 Ready", ...); pressing it again re-queues only a failed request.
+ * The apply button is an action, so it carries an empty box: "✅ Applied" only ever shows a recorded status
+ * (Danil 2026-12-03: a green check on an unmarked card read as "already applied").
  */
 export function matchKeyboard(matchId: string, prep = "📦 Prepare package"): { text: string; callback_data: string }[][] {
   return [
     [{ text: prep, callback_data: `m:${matchId}:prep` }],
     [
-      { text: "✅ Applied", callback_data: `m:${matchId}:applied` },
+      { text: "⬜ Apply", callback_data: `m:${matchId}:applied` },
       { text: "⏭ Skip", callback_data: `m:${matchId}:skipped` },
     ],
   ];
@@ -39,6 +41,11 @@ export function doneKeyboard(matchId: string, status: "applied" | "skipped"): { 
       { text: "↩️ Undo", callback_data: `m:${matchId}:undo` },
     ],
   ];
+}
+
+/** The buttons a card should show for the match's current status. */
+export function keyboardFor(matchId: string, status: string, prep?: string): { text: string; callback_data: string }[][] {
+  return status === "applied" || status === "skipped" ? doneKeyboard(matchId, status) : matchKeyboard(matchId, prep);
 }
 
 export class Telegram {

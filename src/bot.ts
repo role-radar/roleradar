@@ -12,7 +12,7 @@ const HELP = [
   "/stats – totals",
   "/prep &lt;posting url&gt; – queue an application package for any posting",
   "/prep – package queue; /prep retry &lt;id&gt; – requeue a failed one",
-  "Buttons under each alert: 📦 Prepare package / Applied / Skip; after Applied or Skip, ↩️ Undo brings them back.",
+  "Buttons under each alert: 📦 Prepare package / ⬜ Apply / ⏭ Skip. ✅ Applied means it is recorded (by the button or by the Job_US tracker); ↩️ Undo brings the buttons back.",
   "Packages are built on the laptop: it picks the queue up when it is awake, so a request made while it sleeps waits.",
 ].join("\n");
 
@@ -23,7 +23,7 @@ function prepLine(x: PrepItem): string {
 }
 
 /** Label of the package button for a match, as the worker last set it (see prepButton in cli.ts). */
-function prepLabel(matchId: string): string | undefined {
+export function prepLabel(matchId: string): string | undefined {
   const x = listPrep().filter((p) => p.matchId === matchId).at(-1);
   if (!x) return undefined;
   if (x.status === "queued") return "📦 Queued";
