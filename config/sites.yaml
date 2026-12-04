@@ -55,3 +55,11 @@ sites:
     browser: true
     defaultLocation: "United States"
     link: "/careers/JobDetail/[^/?#]+/(\\d+)"
+
+  # Tungsten Automation (ex-Kofax), SilkRoad: ~10 cards per page via ?page=N, plain links with the title as anchor
+  # text, no location on the list; posting pages carry JSON-LD JobPosting. Added 2026-12-04 (Forward Deployed Engineer).
+  tungsten:
+    list: "https://jobs.silkroad.com/Kofax/careers?page={page}"
+    maxPages: 15
+    browser: true
+    link: "/Kofax/careers/jobs/(\\d+)$"

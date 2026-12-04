@@ -159,6 +159,8 @@ companies:
   - { name: "Deloitte", ats: site, slug: deloitte-solution-architect }
   - { name: "Deloitte", ats: site, slug: deloitte-forward-deployed }
   - { name: "Deloitte", ats: site, slug: deloitte-implementation }
+  # --- 2026-12-04: Tungsten Automation (ex-Kofax), SilkRoad careers site; profile in config/sites.yaml ---
+  - { name: "Tungsten Automation", ats: site, slug: tungsten }
   # --- 2026-11-26: IBM (list: public search API; details: headless Chromium, careers.ibm.com has a bot check) ---
   - { name: "IBM", ats: ibm, slug: "United States" }
   # --- 2026-11-23: added after Danil applied to an Artech contract role that is likely at Zoox ---
