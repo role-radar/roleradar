@@ -21,7 +21,7 @@ Rules: navy is the only background. The dot is the only place `signal` appears i
 - Geometry: outer arc ~270°, inner arc ~200°, both open to the bottom-right; the R's stem starts where the inner arc ends; the dot sits in the bowl of the R.
 - Stroke: one weight everywhere. At 512 px the stroke is ~30 px; scale proportionally.
 - Clear space: at least one stroke-width ×3 on every side. The avatar export uses 14% padding.
-- Minimum size: 24 px for the full mark. Below that use the simplified version (two arcs + dot, no R) from `export/icons/mark-16-256.png`.
+- Minimum size: 24 px for the full mark. Below that use the simplified version (two arcs + dot, no R) from `export/icons/mark-16-256.png`. Tab-size favicon of the small mark with a heavier stroke (3.2 on a 32 grid): `export/favicon-small.svg`, `favicon-small-32.png`, `apple-touch-icon-small-180.png` (2026-12-07, used by the Job_US package site).
 - Backgrounds: navy (default), `signal` tile with white mark, or outlined square/circle tile on navy. Never on white or photos; if a light background is forced, use the navy tile.
 
 ## Wordmark
@@ -61,6 +61,7 @@ brand/
     social-preview-1280x640.png          GitHub social preview, OG image
     readme-banner-1600x400.png           README header
     favicon.ico (16/32/48), favicon-32.png, apple-touch-icon-180.png, icon-192.png
+    favicon-small.svg, favicon-small-32.png, apple-touch-icon-small-180.png   small mark (two arcs + dot) for tab size
     icons/                               mark-large/64/16, tile-outline-square/circle, tile-filled-blue, icon-* (256 and 64)
 ```
 
