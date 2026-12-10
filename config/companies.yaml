@@ -123,6 +123,8 @@ companies:
   - { name: "Cohere", ats: ashby, slug: cohere }
   - { name: "Decagon", ats: ashby, slug: decagon }
   - { name: "Rogo", ats: ashby, slug: rogo }
+  - { name: "Regal", ats: lever, slug: regal.ai } # 2026-12-10, Danil: AI Forward Deployed Engineer (voice AI, NYC hybrid)
+  - { name: "Endeavor AI", ats: ashby, slug: endeavorai } # 2026-12-10, Danil: FDE and FDE Early Career (Chicago onsite)
   # Software for banks and insurers
   - { name: "Alloy", ats: greenhouse, slug: alloy }
   - { name: "Thought Machine", ats: ashby, slug: thought-machine }
