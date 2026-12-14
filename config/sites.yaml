@@ -13,6 +13,8 @@
 #   defaultLocation  for single-country sites whose pages name no place
 #   render       open list and posting pages in headless Chromium (sites behind a bot check; slow, a few s/page)
 #   renderWaitFor    text that shows the rendered page has loaded
+#   jsonHtml     the list URL answers JSON; this key holds the cards' HTML (Radancy TalentBrew: "results")
+#   cardLocation regex on a plain link card's inner HTML; group 1 is the location
 # Without jsonAttr the adapter takes JSON-LD JobPosting objects from the list page, then plain links.
 # Descriptions always come from the posting page's JSON-LD JobPosting, lazily, for title matches only.
 #
@@ -63,3 +65,15 @@ sites:
     maxPages: 15
     browser: true
     link: "/Kofax/careers/jobs/(\\d+)$"
+
+  # Ford (careers.ford.com, Radancy TalentBrew; Oracle Recruiting behind it): ~800 postings worldwide. The search
+  # page ignores ?p=; its results endpoint answers JSON {"results": "<ul>...cards...</ul>"}, 100 per page.
+  # Cards: <a href="/en/job/<city>/<slug>/48560/<id>"><h2>title</h2><span class="job-location">City, State</span>.
+  # Posting pages carry JSON-LD JobPosting. Added 2026-12-14 (Danil).
+  ford:
+    list: "https://www.careers.ford.com/en/search-jobs/results?ActiveFacetID=0&CurrentPage={page}&RecordsPerPage=100&Distance=50&ShowRadius=False&IsPagination=True&SearchResultsModuleName=Search+Results&SearchFiltersModuleName=Search+Filters&SortCriteria=0&SortDirection=0&SearchType=5&ResultsType=0"
+    maxPages: 15
+    browser: true
+    jsonHtml: results
+    link: "/en/job/[^\"]+/48560/(\\d+)$"
+    cardLocation: 'class="job-location">([^<]+)<'

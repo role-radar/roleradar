@@ -125,6 +125,10 @@ companies:
   - { name: "Rogo", ats: ashby, slug: rogo }
   - { name: "Regal", ats: lever, slug: regal.ai } # 2026-12-10, Danil: AI Forward Deployed Engineer (voice AI, NYC hybrid)
   - { name: "Endeavor AI", ats: ashby, slug: endeavorai } # 2026-12-10, Danil: FDE and FDE Early Career (Chicago onsite)
+  - { name: "Klarna", ats: deel, slug: klarna } # 2026-12-14, Danil: Deel ATS (new adapter); ~90 postings, ~17 U.S. (NYC, Columbus)
+  - { name: "Ford", ats: site, slug: ford } # 2026-12-14, Danil: careers.ford.com (Radancy), ~800 postings; many vehicle-hardware titles
+  - { name: "NewRocket", ats: greenhouse, slug: highmetric } # 2026-12-14, Danil: Anthropic partner (ServiceNow), FDE roles US East/West, Senior/Lead
+  - { name: "n8n", ats: ashby, slug: n8n } # 2026-12-14, Danil: founding FDE US East Coast (remote)
   # Software for banks and insurers
   - { name: "Alloy", ats: greenhouse, slug: alloy }
   - { name: "Thought Machine", ats: ashby, slug: thought-machine }

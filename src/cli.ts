@@ -18,7 +18,7 @@ loadEnv();
 const [cmd, ...args] = process.argv.slice(2);
 
 const help = `roleradar
-  adapter <ats> <slug>                      fetch a board and print a summary (ats: greenhouse|lever|ashby|workday|smartrecruiters|site|ibm; site slug = profile in config/sites.yaml)
+  adapter <ats> <slug>                      fetch a board and print a summary (ats: greenhouse|lever|ashby|workday|smartrecruiters|site|ibm|deel; site slug = profile in config/sites.yaml)
   probe <company name | ATS url> [...]      find the ATS board(s) for a company
   filter <ats> <slug>                       fetch a board and show which tracks each job hits
   poll [--dry] [--no-score]                 one polling cycle (dry = no Telegram)

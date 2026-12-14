@@ -29,6 +29,8 @@ const ProfileSchema = z.object({
   renderWaitFor: z.string().optional(), // text that appears once a rendered page has loaded
   link: z.string(), // regex for posting URLs (absolute or path); group 1, if any, is the posting id
   jsonAttr: z.string().optional(),
+  jsonHtml: z.string().optional(), // the list URL answers JSON; this key holds the cards' HTML (Radancy: "results")
+  cardLocation: z.string().optional(), // regex on a plain link card's inner HTML; group 1 is the location
   fields: z
     .object({
       title: z.string().default("title"),
@@ -193,7 +195,9 @@ function listJobs(html: string, pageUrl: string, p: Profile, linkRe: RegExp): Ra
     const url = abs(m[1]);
     if (!linkRe.test(url)) continue;
     const text = htmlToText(m[2])?.split("\n").find((l) => l.trim().length > 2);
-    jobs.push({ ...blank, externalId: idOf(url, linkRe), title: text?.trim() || titleFromUrl(url), url, location: null });
+    const loc = p.cardLocation ? m[2].match(new RegExp(p.cardLocation))?.[1] : undefined;
+    jobs.push({ ...blank, externalId: idOf(url, linkRe), title: text?.trim() || titleFromUrl(url), url,
+      location: loc ? decodeEntities(loc).trim() : null });
   }
   return jobs;
 }
@@ -212,6 +216,7 @@ export const site: AtsAdapter = {
       let html: string;
       try {
         html = p.render ? await renderHtml(url, { waitFor: p.renderWaitFor }) : await fetchText(url, { browser: p.browser });
+        if (p.jsonHtml) html = String((JSON.parse(html) as Record<string, unknown>)[p.jsonHtml] ?? "");
       } catch (e) {
         if (page > 1 && e instanceof HttpError && e.status === 404) break; // past the last page
         throw e;
