@@ -1,0 +1,11 @@
+[Unit]
+Description=RoleRadar: wide search every 2 hours (warm boards each run, cold ones about once a day)
+
+[Timer]
+OnBootSec=20min
+OnUnitActiveSec=2h
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

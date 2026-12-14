@@ -31,6 +31,13 @@ const TrackSchema = z.object({
   scoreThreshold: z.number().int().min(1).max(10).optional(),
   resumeText: z.string().nullable().optional(),
   dropCitizenOnly: z.boolean().optional(),
+  description: z
+    .object({
+      groups: z.record(z.string(), z.array(z.string()).min(1)),
+      require: z.array(z.string()).default([]),
+      minGroups: z.number().int().min(1).default(2),
+    })
+    .optional(),
 });
 
 const TracksFileSchema = z.object({
@@ -59,6 +66,7 @@ export function loadTracksFile(file = resolve(ROOT, "config/tracks.yaml")): Trac
     scoreThreshold: t.scoreThreshold ?? d.scoreThreshold,
     resumeText: t.resumeText ?? null,
     dropCitizenOnly: t.dropCitizenOnly ?? d.dropCitizenOnly,
+    description: t.description,
   }));
 }
 

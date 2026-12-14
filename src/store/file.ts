@@ -138,6 +138,25 @@ export class FileStore implements Store {
     this.save();
   }
 
+  /**
+   * Wide search (sweep inbox): store one posting of a board outside companies.yaml. The company is kept inactive
+   * so the 15-minute poll does not read its board; only the matched posting is stored. Returns the stored job,
+   * or null when it is already there.
+   */
+  async addDiscoveredJob(c: { name: string; ats: Company["ats"]; slug: string }, r: RawJob): Promise<{ company: Company; job: Job } | null> {
+    const id = `${c.ats}:${c.slug}`;
+    let company = this.state.companies.find((x) => x.id === id);
+    if (!company) {
+      company = { id, name: c.name, ats: c.ats, slug: c.slug, active: false, source: "discovery" };
+      this.state.companies.push(company);
+    }
+    if (this.state.jobs.some((j) => j.companyId === id && j.externalId === r.externalId)) return null;
+    const job: Job = { id: randomUUID(), companyId: id, firstSeenAt: new Date().toISOString(), closedAt: null, ...r };
+    this.state.jobs.push(job);
+    this.save();
+    return { company, job };
+  }
+
   /** Open jobs of one company, as live objects (mutations are saved with the next write). For `backlog`. */
   openJobs(companyId: string): Job[] {
     return this.state.jobs.filter((j) => j.companyId === companyId && !j.closedAt);

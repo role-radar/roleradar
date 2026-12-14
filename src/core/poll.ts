@@ -1,10 +1,12 @@
 import { getAdapter } from "../ats/index.js";
-import { matchTracks, titleCandidate } from "../filter.js";
+import { matchCandidate, matchTracks } from "../filter.js";
 import { enrichJob } from "./enrich.js";
 import type { Store, MatchRow } from "../store/index.js";
 import type { Company, Job, PollRun, Track } from "../types.js";
 import { scoreMatch, scoringEnabled } from "./score.js";
 import { Telegram } from "../notify/telegram.js";
+import { FileStore } from "../store/file.js";
+import { takeInbox } from "../discover/inbox.js";
 
 export interface CycleResult {
   companies: number;
@@ -13,6 +15,8 @@ export interface CycleResult {
   jobsSeen: number;
   jobsNew: number;
   matched: { track: string; job: Job; company: Company; score: number | null; sent: boolean }[];
+  /** Postings from the wide search (sweep inbox) stored and sent in this cycle. */
+  discovered: number;
 }
 
 export interface CycleOptions {
@@ -47,7 +51,8 @@ export async function runCycle(store: Store, opts: CycleOptions = {}): Promise<C
   const log = opts.log ?? (() => {});
   const companies = await store.listCompanies(true);
   const tracks = await store.getTracks();
-  const result: CycleResult = { companies: companies.length, ok: 0, failed: [], jobsSeen: 0, jobsNew: 0, matched: [] };
+  const result: CycleResult = { companies: companies.length, ok: 0, failed: [], jobsSeen: 0, jobsNew: 0, matched: [], discovered: 0 };
+  if (opts.notify && store instanceof FileStore) await deliverDiscovered(store, tracks, opts.notify, result, log);
 
   const queue = [...companies];
   const workers = Array.from({ length: opts.concurrency ?? 6 }, async () => {
@@ -80,8 +85,33 @@ export async function runCycle(store: Store, opts: CycleOptions = {}): Promise<C
   return result;
 }
 
+/**
+ * Wide search: take the best few scored postings the sweep left in data/sweep-inbox.json, store them and send
+ * the alerts. A few per cycle (SWEEP_ALERTS_PER_CYCLE, default 6) so a big first sweep arrives as a trickle;
+ * the rest wait in the inbox for the next cycles.
+ */
+async function deliverDiscovered(store: FileStore, tracks: Track[], notify: Telegram, result: CycleResult, log: (m: string) => void): Promise<void> {
+  const items = takeInbox(Number(process.env.SWEEP_ALERTS_PER_CYCLE ?? 6));
+  for (const it of items) {
+    const added = await store.addDiscoveredJob(it.company, it.job);
+    if (!added) continue;
+    const track = tracks.find((t) => t.key === it.trackKey);
+    const [match] = await store.createMatches([{ jobId: added.job.id, trackKey: it.trackKey, status: "new" }]);
+    if (!match || !track) continue;
+    const reasons = { fit: it.skills?.length ? [`skills: ${it.skills.join(", ")}`, ...it.fit].slice(0, 3) : it.fit, gaps: it.gaps };
+    await store.updateMatch(match.id, { score: it.score, reasons });
+    const messageId = await notify.sendMatch({ ...match, score: it.score, reasons });
+    await store.updateMatch(match.id, { status: "sent", sentAt: new Date().toISOString(), telegramMessageId: messageId });
+    result.discovered++;
+    result.matched.push({ track: it.trackKey, job: added.job, company: added.company, score: it.score, sent: true });
+  }
+  if (items.length) log(`wide search: ${result.discovered} alerts from the sweep inbox`);
+}
+
 async function handleNewJob(store: Store, company: Company, job: Job, tracks: Track[], opts: CycleOptions, result: CycleResult): Promise<void> {
-  if (!titleCandidate(job, tracks)) return;
+  // Title fits a track, or the description is known and the skills track may match it (Workday titles outside
+  // every track are not fetched per posting: too many requests for a long shot).
+  if (!matchCandidate(job, tracks)) return;
   await enrichJob(company, job); // Workday / SmartRecruiters: description and full location come per posting
   const hits = matchTracks(job, tracks);
   if (!hits.length) return;

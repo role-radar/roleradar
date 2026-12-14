@@ -13,6 +13,9 @@ import { prepLabel, runBot } from "./bot.js";
 import { buildDigest } from "./core/digest.js";
 import { claimPrep, enqueuePrep, failPrep, finishPrep, listPrep, releasePrep, retryPrep, type PrepItem, type PrepResult } from "./prep/queue.js";
 import { envelopeFor } from "./prep/envelope.js";
+import { discover, loadBoards } from "./discover/boards.js";
+import { runSweep } from "./discover/sweep.js";
+import { inboxSize } from "./discover/inbox.js";
 
 loadEnv();
 const [cmd, ...args] = process.argv.slice(2);
@@ -27,6 +30,10 @@ const help = `roleradar
   backlog [--dry] [--alert-min=8] [--alerts=15] [--max-age-days=N]
                                             one-off: match every open job under the current tracks, score the unscored,
                                             send the best as alerts and the rest as one summary (file store; stop poll + bot first)
+  discover [--dry]                          wide search: refresh data/boards.json from the public board lists
+  sweep [--dry] [--all] [--no-score]        wide search: read this run's slice of boards, match, score (daily cap),
+                                            hand passing postings to the poll (data/sweep-inbox.json)
+  boards                                    wide search: board list, warm/cold/dead counts, inbox size
   bot                                       long-poll Telegram for button presses (local dev)
   sync:config                               push config/tracks.yaml + companies.yaml to Supabase
   prep [list]                               application-package queue
@@ -140,6 +147,27 @@ async function main(): Promise<void> {
       console.log(`\n${res.boards} boards, ${res.scored} scored, ${res.passing.length} pass the threshold, ${res.alerted} sent as alerts`);
       for (const m of res.passing.slice(0, 60)) console.log(`  ${m.score} ${m.company.name}: ${m.job.title} (${m.job.location ?? "?"})`);
       if (res.failed.length) console.log(`failed: ${res.failed.join("; ")}`);
+      break;
+    }
+    case "discover": {
+      const r = await discover({ dry: args.includes("--dry"), log: console.log });
+      console.log(`+${r.added} boards, ${r.total} in the list${args.includes("--dry") ? " (dry, not saved)" : ""}`);
+      break;
+    }
+    case "sweep": {
+      const r = await runSweep(loadTracksFile(), { dry: args.includes("--dry"), all: args.includes("--all"), score: !args.includes("--no-score"), log: console.log });
+      console.log(`${r.boards} boards read, ${r.failed} failed (${r.dead} dead), ${r.newJobs} new postings, ${r.hits} match ${JSON.stringify(r.byTrack)}`);
+      console.log(`${r.scored} scored, ${r.passed} pass → inbox, ${r.pending} wait for tomorrow's budget, ${r.newWarm} boards with a first match`);
+      for (const x of r.sample) console.log(`  [${x.track}${x.score != null ? ` ${x.score}` : ""}] ${x.company}: ${x.title}`);
+      break;
+    }
+    case "boards": {
+      const f = loadBoards();
+      const all = Object.values(f.boards);
+      const warm = all.filter((b) => b.lastHitAt && Date.now() - Date.parse(b.lastHitAt) < 30 * 86_400_000);
+      const by = (k: string) => all.filter((b) => b.ats === k).length;
+      console.log(`refreshed ${f.refreshedAt ?? "never"} · ${all.length} boards (greenhouse ${by("greenhouse")}, ashby ${by("ashby")}, lever ${by("lever")}, smartrecruiters ${by("smartrecruiters")})`);
+      console.log(`checked ${all.filter((b) => b.lastCheckedAt).length} · warm ${warm.length} · dead ${all.filter((b) => b.dead).length} · inbox ${inboxSize()}`);
       break;
     }
     case "bot": {

@@ -1,4 +1,4 @@
-import type { RawJob, Track } from "./types.js";
+import type { DescriptionRules, RawJob, Track } from "./types.js";
 
 const cache = new Map<string, RegExp>();
 function re(pattern: string): RegExp {
@@ -100,9 +100,24 @@ export function locationPasses(job: Pick<RawJob, "location" | "remote">, track: 
 
 type Matchable = Pick<RawJob, "title" | "location" | "remote"> & { description?: string | null };
 
-/** Title alone fits a track (location and description not checked yet): worth fetching the posting's details. */
+/** Title alone fits a track (location and description not checked yet): worth fetching the posting's details. Skills tracks do not count. */
 export function titleCandidate(job: Pick<RawJob, "title">, tracks: Track[]): boolean {
-  return tracks.some((t) => t.mode !== "off" && t.titleRegex.some((p) => re(p).test(job.title)) && !t.excludeRegex.some((p) => re(p).test(job.title)));
+  return tracks.some((t) => t.mode !== "off" && !t.description && t.titleRegex.some((p) => re(p).test(job.title)) && !t.excludeRegex.some((p) => re(p).test(job.title)));
+}
+
+/** Worth a closer look: the title fits a track, or the description is already here and a skills track could match it. */
+export function matchCandidate(job: Pick<RawJob, "title" | "description">, tracks: Track[]): boolean {
+  return titleCandidate(job, tracks) || (!!job.description && tracks.some((t) => t.mode !== "off" && !!t.description));
+}
+
+/** Keyword groups of a skills track that the description hits, or null when it does not pass the track's rules. */
+export function skillGroups(description: string | null | undefined, rules: DescriptionRules): string[] | null {
+  if (!description) return null;
+  const hit = Object.entries(rules.groups)
+    .filter(([, patterns]) => patterns.some((p) => re(`\\b(?:${p})\\b`).test(description)))
+    .map(([g]) => g);
+  if (!rules.require.every((g) => hit.includes(g))) return null;
+  return hit.length >= rules.minGroups ? hit : null;
 }
 
 /** Returns the tracks (not `off`) whose rules this job satisfies. */
@@ -113,6 +128,7 @@ export function matchTracks(job: Matchable, tracks: Track[]): Track[] {
     // A posting open in the U.S. is not dropped because it also lists Toronto or London.
     const haystack = isUSLocation(job.location, t.excludeRegex) ? job.title : `${job.title} ${job.location ?? ""}`;
     if (t.excludeRegex.some((p) => re(p).test(haystack))) return false;
+    if (t.description && !skillGroups(job.description, t.description)) return false;
     if (t.dropCitizenOnly && citizenOnlyReason(job.description)) return false;
     return locationPasses(job, t);
   });

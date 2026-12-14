@@ -13,9 +13,9 @@ if ! ls /opt/roleradar-browsers 2>/dev/null | grep -q '^chromium'; then
   PLAYWRIGHT_BROWSERS_PATH=/opt/roleradar-browsers npx --yes playwright-core install --with-deps chromium
   chmod -R a+rX /opt/roleradar-browsers
 fi
-cp deploy/roleradar-poll.service deploy/roleradar-poll.timer deploy/roleradar-bot.service deploy/roleradar-digest.service deploy/roleradar-digest.timer deploy/roleradar-watchdog.service deploy/roleradar-watchdog.timer /etc/systemd/system/
+cp deploy/roleradar-poll.service deploy/roleradar-poll.timer deploy/roleradar-bot.service deploy/roleradar-digest.service deploy/roleradar-digest.timer deploy/roleradar-watchdog.service deploy/roleradar-watchdog.timer deploy/roleradar-sweep.service deploy/roleradar-sweep.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now roleradar-poll.timer roleradar-digest.timer roleradar-watchdog.timer roleradar-bot.service
+systemctl enable --now roleradar-poll.timer roleradar-digest.timer roleradar-watchdog.timer roleradar-sweep.timer roleradar-bot.service
 systemctl restart roleradar-bot.service
 systemctl list-timers "roleradar-*" --no-pager
 echo "installed. logs: journalctl -u roleradar-poll -u roleradar-bot -f"

@@ -41,6 +41,17 @@ export interface Track {
   scoreThreshold: number; // 1..10, matches below are stored but not sent
   resumeText: string | null; // used by the scorer; falls back to the default resume
   dropCitizenOnly?: boolean; // drop postings that require U.S. citizenship or a security clearance (file store only)
+  /**
+   * Skills match: the posting's description must hit these keyword groups (a title outside every track can still fit).
+   * Tracks with this set are matched only when the description is known and never trigger a details fetch.
+   */
+  description?: DescriptionRules;
+}
+
+export interface DescriptionRules {
+  groups: Record<string, string[]>; // group name -> case-insensitive regexes; a group counts once however many hit
+  require: string[]; // groups that must all hit
+  minGroups: number; // at least this many distinct groups hit (required ones included)
 }
 
 export interface Match {

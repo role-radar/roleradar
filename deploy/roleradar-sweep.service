@@ -1,0 +1,12 @@
+[Unit]
+Description=RoleRadar: wide search over boards outside companies.yaml (match, score, hand to the poll)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=roleradar
+WorkingDirectory=/opt/roleradar
+ExecStart=/usr/bin/npm run cli --silent -- sweep
+TimeoutStartSec=45min
+Nice=15

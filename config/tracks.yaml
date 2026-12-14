@@ -60,6 +60,16 @@ tracks:
       - "\\bcustomer success engineer\\b"
       - "\\bdeveloper success engineer\\b"
       - "\\bapplied ai architect\\b"
+      # 2026-12-14: titles the skills-track calibration found on our own boards (Cloudflare, LangChain, OpenAI, Plaid, Planhat, Pure Storage, Blend)
+      - "\\bcustomer engineer\\b"
+      - "\\bfield engineer\\b"
+      - "\\bgtm (technology )?engineer\\b"
+      - "\\bapplied ai (engineer|specialist|strategist)\\b"
+      - "\\bai (enablement|deployment|implementation|solutions?|integration) (engineer|specialist|architect|consultant)\\b"
+      - "\\bagent (builder|engineer)\\b"
+      - "\\bdeployed architect\\b"
+      - "\\b(business )?automation (engineer|specialist|developer)\\b"
+      - "\\btechnical (architect|specialist)\\b"
     excludeRegex:
       # "Post Sales Engineer" is post-sale delivery, keep it
       - "(?<!post[- ]?)\\bsales (engineer|development)\\b"
@@ -121,3 +131,60 @@ tracks:
       - "\\b(senior|sr\\.?|lead|founding)\\b"
       - "\\b(ii|iii|iv|[2-5])\\b"
       - "\\b(ml|machine learning|ios|android|embedded|firmware|compiler|kernel|graphics)\\b"
+
+  # 2026-12-14 (Danil): roles whose title fits no track but whose description fits the skill set
+  # (AI integration with Claude Code / LLMs, APIs and integrations, customer-facing delivery, enterprise operations).
+  # Matched on the description; listed last so a title track wins when both match. Stricter LLM threshold.
+  skills:
+    mode: active
+    scoreThreshold: 7
+    titleRegex:
+      - "."
+    excludeRegex:
+      # role families the skill set does not reach, and titles the other tracks already judge
+      - "\\b(sales|account executive|account manager|business development|bdr|sdr|partnerships?|recruit\\w*|talent|marketing|growth|brand|content|copywriter|designer|design|ux|ui|creative|legal|counsel|attorney|paralegal|finance|financial|accountant|accounting|controller|tax|payroll|hr|people|benefits|procurement)\\b"
+      - "\\b(nurse|clinical|physician|medical|pharmac\\w*|therapist|dental|veterinar\\w*|teacher|tutor|driver|warehouse|mechanic|electrician|technician|machinist|welder|chef|cook)\\b"
+      - "\\b(research(er)?|scientist|machine learning|ml|deep learning|computer vision|nlp engineer|data engineer|analytics engineer|hardware|mechanical|electrical|manufacturing|firmware|embedded|ios|android|mobile|game|graphics|compiler|kernel|security engineer|penetration|red team)\\b"
+      - "\\b(software engineer|software developer|backend|back-end|frontend|front-end|full[- ]?stack|platform engineer|infrastructure engineer|devops|site reliability|sre)\\b"
+      - "\\b(manager|director|vp|head|chief|executive|president|officer|lead)\\b"
+      - "\\b(compliance|policy|fraud|risk|sourcing|controls?|grc|governance|audit\\w*|investigat\\w*|strategy|deal|account|credit|compensation|student|fellows?|coordinator|program)\\b"
+    description:
+      require: [ai]
+      minGroups: 3
+      groups:
+        ai:
+          - "llms?"
+          - "large language models?"
+          - "generative ai|gen ?ai"
+          - "ai agents?|agentic"
+          - "claude|anthropic|openai|chatgpt|gpt-\\d"
+          - "prompt engineering|prompting"
+          - "retrieval[- ]augmented|rag"
+          - "mcp|model context protocol"
+          - "langchain|llamaindex"
+          - "ai coding|claude code|copilot|cursor"
+        integration:
+          - "apis?|rest(ful)?|webhooks?"
+          - "integrations?"
+          - "sso|saml|oauth|scim"
+          - "etl|data pipelines?"
+          - "middleware|ipaas|mulesoft|workato|boomi"
+        customer:
+          - "customer[- ]facing|client[- ]facing"
+          - "implementations?|onboarding"
+          - "enterprise customers|enterprise clients"
+          - "stakeholders"
+          - "technical discovery|solution design|proofs? of concept|pocs?"
+          - "professional services|post[- ]sales"
+        operations:
+          - "linux|sql"
+          - "troubleshoot\\w*|root cause|incidents?"
+          - "on[- ]call|escalations?|production support"
+          - "monitoring|observability"
+          - "bash|shell scripting"
+        automation:
+          - "automation|automate|automating"
+          - "workflows?"
+          - "n8n|zapier|make\\.com|retool"
+          - "python|typescript|scripting"
+          - "internal tools|low[- ]code|no[- ]code"

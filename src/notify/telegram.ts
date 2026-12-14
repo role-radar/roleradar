@@ -8,6 +8,8 @@ export function formatMatch(m: MatchRow): string {
     `<b>${esc(j.title)}</b> · ${esc(m.company.name)}`,
     [j.location, j.remote ? "remote" : null, j.compensation].filter(Boolean).map((x) => esc(String(x))).join(" · "),
   ];
+  if (m.company.source === "discovery") lines.push("🛰 New company from the wide search");
+  if (m.trackKey === "skills") lines.push("🧩 Matched by skills: the title is outside the tracks");
   if (m.score != null) lines.push(`Score <b>${m.score}/10</b> · track ${esc(m.trackKey)}`);
   else lines.push(`Track ${esc(m.trackKey)}`);
   if (m.reasons?.fit?.length) lines.push(`+ ${esc(m.reasons.fit.slice(0, 2).join("; "))}`);
