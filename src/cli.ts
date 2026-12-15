@@ -11,7 +11,7 @@ import { probe } from "./probe.js";
 import { Telegram, formatMatch, keyboardFor } from "./notify/telegram.js";
 import { prepLabel, runBot } from "./bot.js";
 import { buildDigest } from "./core/digest.js";
-import { claimPrep, enqueuePrep, failPrep, finishPrep, listPrep, releasePrep, retryPrep, type PrepItem, type PrepResult } from "./prep/queue.js";
+import { claimPrep, enqueuePrep, failPrep, finishPrep, listPrep, releasePrep, retryPrep, setPrepReadyMessage, type PrepItem, type PrepResult } from "./prep/queue.js";
 import { envelopeFor } from "./prep/envelope.js";
 import { discover, loadBoards } from "./discover/boards.js";
 import { runSweep } from "./discover/sweep.js";
@@ -226,7 +226,7 @@ async function main(): Promise<void> {
         if (!r.applicationId || !["pursue", "hold", "skip"].includes(r.verdict) || !Array.isArray(r.questions)) throw new Error("bad result JSON");
         const item = finishPrep(id, r);
         await prepButton(tg, item, `📦 Ready: ${r.verdict}`);
-        if (tg) await tg.sendText(readyText(item, r), item.telegramMessageId);
+        if (tg) setPrepReadyMessage(item.id, await tg.sendText(readyText(item, r), item.telegramMessageId));
         console.log(`ready ${item.id}`);
       } else if (sub === "fail") {
         const { error } = JSON.parse((await readStdin()) || "{}") as { error?: string };

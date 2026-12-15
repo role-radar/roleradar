@@ -33,6 +33,10 @@ export interface PrepItem {
   telegramMessageId: number | null; // the alert the request came from, for replies and button updates
   result: PrepResult | null;
   error: string | null;
+  notes?: string[]; // the user's replies to the alert or package message, passed to the worker (oldest first)
+  rebuild?: boolean; // a package exists already: update it for the notes instead of reusing it
+  rebuildAfter?: boolean; // a note came while the worker was running: queue a rebuild when it finishes
+  readyMessageId?: number | null; // the "package ready" message, so a reply to it is a note too
 }
 
 const FILE = resolve(ROOT, "data/prep-queue.json");
@@ -82,19 +86,7 @@ export function enqueuePrep(req: { matchId: string | null; url: string; telegram
       (x) => (x.status === "queued" || x.status === "running") && ((req.matchId && x.matchId === req.matchId) || x.url === req.url),
     );
     if (open) return { item: open, existing: true };
-    const item: PrepItem = {
-      id: randomUUID().slice(0, 8),
-      matchId: req.matchId,
-      url: req.url,
-      requestedAt: new Date().toISOString(),
-      status: "queued",
-      attempts: 0,
-      claimedAt: null,
-      finishedAt: null,
-      telegramMessageId: req.telegramMessageId ?? null,
-      result: null,
-      error: null,
-    };
+    const item = newItem(req, [], false);
     items.push(item);
     return { item, existing: false };
   });
@@ -123,7 +115,59 @@ export function finishPrep(id: string, result: PrepResult): PrepItem {
     const item = items.find((x) => x.id === id);
     if (!item) throw new Error(`prep item ${id} not found`);
     Object.assign(item, { status: "ready", finishedAt: new Date().toISOString(), result, error: null });
+    if (item.rebuildAfter) {
+      item.rebuildAfter = false;
+      items.push(newItem({ matchId: item.matchId, url: item.url, telegramMessageId: item.telegramMessageId }, item.notes ?? [], true));
+    }
     return { ...item };
+  });
+}
+
+export function setPrepReadyMessage(id: string, messageId: number): void {
+  withLock((items) => {
+    const item = items.find((x) => x.id === id);
+    if (item) item.readyMessageId = messageId;
+  });
+}
+
+function newItem(req: { matchId: string | null; url: string; telegramMessageId?: number | null }, notes: string[], rebuild: boolean): PrepItem {
+  return {
+    id: randomUUID().slice(0, 8),
+    matchId: req.matchId,
+    url: req.url,
+    requestedAt: new Date().toISOString(),
+    status: "queued",
+    attempts: 0,
+    claimedAt: null,
+    finishedAt: null,
+    telegramMessageId: req.telegramMessageId ?? null,
+    result: null,
+    error: null,
+    notes,
+    rebuild,
+  };
+}
+
+export type NoteAction = "added" | "after" | "rebuild" | "queued";
+
+/**
+ * A note from the user for one posting (a Telegram reply to its alert or package message). Waiting request:
+ * the note joins it. Running: the note is kept and a rebuild is queued when the worker finishes. Finished
+ * package: a rebuild is queued with all notes so far. Nothing yet: a new request with the note.
+ */
+export function addPrepNote(req: { matchId: string | null; url: string; telegramMessageId?: number | null }, note: string): { item: PrepItem; action: NoteAction } {
+  return withLock((items) => {
+    const same = (x: PrepItem) => (req.matchId && x.matchId === req.matchId) || x.url === req.url;
+    const open = items.find((x) => (x.status === "queued" || x.status === "running") && same(x));
+    if (open) {
+      open.notes = [...(open.notes ?? []), note];
+      if (open.status === "running") open.rebuildAfter = true;
+      return { item: { ...open }, action: open.status === "running" ? "after" : "added" };
+    }
+    const last = items.filter((x) => x.status === "ready" && same(x)).at(-1);
+    const item = newItem(req, [...(last?.notes ?? []), note], Boolean(last));
+    items.push(item);
+    return { item: { ...item }, action: last ? "rebuild" : "queued" };
   });
 }
 

@@ -79,14 +79,15 @@ export class Telegram {
   }
 
   /** Plain message; `replyTo` threads it under an earlier message (sent anyway if that message is gone). */
-  async sendText(text: string, replyTo?: number | null): Promise<void> {
-    await this.call("sendMessage", {
+  async sendText(text: string, replyTo?: number | null): Promise<number> {
+    const r = await this.call<{ message_id: number }>("sendMessage", {
       chat_id: this.chatId,
       text,
       parse_mode: "HTML",
       link_preview_options: { is_disabled: true },
       ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}),
     });
+    return r.message_id;
   }
 
   async setKeyboard(messageId: number, rows: { text: string; callback_data: string }[][]): Promise<void> {
@@ -113,5 +114,5 @@ export class Telegram {
 export interface TgUpdate {
   update_id: number;
   callback_query?: { id: string; data?: string; message?: { message_id: number } };
-  message?: { message_id: number; text?: string; chat: { id: number } };
+  message?: { message_id: number; text?: string; chat: { id: number }; reply_to_message?: { message_id: number } };
 }

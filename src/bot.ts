@@ -1,7 +1,7 @@
 import { makeStore, type Store } from "./store/index.js";
 import { buildDigest } from "./core/digest.js";
 import { doneKeyboard, matchKeyboard, type Telegram, type TgUpdate } from "./notify/telegram.js";
-import { enqueuePrep, listPrep, retryPrep, type PrepItem } from "./prep/queue.js";
+import { addPrepNote, enqueuePrep, listPrep, retryPrep, type NoteAction, type PrepItem } from "./prep/queue.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -12,6 +12,7 @@ const HELP = [
   "/stats – totals",
   "/prep &lt;posting url&gt; – queue an application package for any posting",
   "/prep – package queue; /prep retry &lt;id&gt; – requeue a failed one",
+  "Reply to an alert or its package message with text – a note for the package (rebuilds a finished one)",
   "Buttons under each alert: 📦 Prepare package / ⬜ Apply / ⏭ Skip. ✅ Applied means it is recorded (by the button or by the Job_US tracker); ↩️ Undo brings the buttons back.",
   "Packages are built on the laptop: it picks the queue up when it is awake, so a request made while it sleeps waits.",
 ].join("\n");
@@ -61,6 +62,11 @@ export async function handleUpdate(store: Store, tg: Telegram, u: TgUpdate): Pro
   if (cb) { await tg.answerCallback(cb.id, ""); return; }
   const text = u.message?.text?.trim();
   if (!text) return;
+  const replyTo = u.message?.reply_to_message?.message_id;
+  if (replyTo && !text.startsWith("/")) {
+    await handleNote(store, tg, u.message!, replyTo, text);
+    return;
+  }
   if (text === "/start" || text === "/help") {
     await tg.sendText(HELP);
   } else if (text.startsWith("/recent") || text === "/night") {
@@ -87,6 +93,33 @@ export async function handleUpdate(store: Store, tg: Telegram, u: TgUpdate): Pro
     const { item, existing } = enqueuePrep({ matchId: m?.id ?? null, url, telegramMessageId: m?.telegramMessageId ?? u.message?.message_id ?? null });
     await tg.sendText(existing ? `Already ${item.status}: <code>${item.id}</code>` : `Queued <code>${item.id}</code>: the laptop picks it up when it is awake`, u.message?.message_id);
   }
+}
+
+/**
+ * A reply to an alert card or to its "package ready" message is a note for that posting's package: it joins
+ * a waiting request, queues a rebuild after a running one, or queues a rebuild of a finished one. The note
+ * goes into the worker's prompt, so only the configured chat may add one (anyone can message a bot, and
+ * message ids in another chat could collide with an alert's).
+ */
+async function handleNote(store: Store, tg: Telegram, msg: NonNullable<TgUpdate["message"]>, replyTo: number, note: string): Promise<void> {
+  if (String(msg.chat.id) !== process.env.TELEGRAM_CHAT_ID) return;
+  const prep = listPrep().filter((x) => x.telegramMessageId === replyTo || x.readyMessageId === replyTo).at(-1);
+  const m = (await store.listMatches({ limit: 100_000 })).find((x) => x.telegramMessageId === replyTo || (prep?.matchId != null && x.id === prep.matchId));
+  const url = m?.job.url ?? prep?.url;
+  if (!url) {
+    await tg.sendText("Reply to a job alert or to its package message to leave a note for the package.", msg.message_id);
+    return;
+  }
+  const { item, action } = addPrepNote({ matchId: m?.id ?? prep?.matchId ?? null, url, telegramMessageId: m?.telegramMessageId ?? prep?.telegramMessageId ?? replyTo }, note.slice(0, 2000));
+  const said: Record<NoteAction, string> = {
+    added: "📝 Note added: the package is still waiting in the queue.",
+    after: "📝 Note saved: the package is being built now, it will be rebuilt with your note right after.",
+    rebuild: "📝 Note saved: the package will be rebuilt with it.",
+    queued: "📝 Queued a package with your note.",
+  };
+  await tg.sendText(`${said[action]} <code>${item.id}</code>`, msg.message_id);
+  const card = item.telegramMessageId;
+  if (card && item.matchId && action !== "added" && action !== "after") await tg.setKeyboard(card, matchKeyboard(item.matchId, "📦 Queued")).catch(() => {});
 }
 
 /** Long polling loop for local development. In production the same handler sits behind a webhook. */
