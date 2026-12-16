@@ -139,6 +139,7 @@ companies:
   - { name: "Alkami", ats: workday, slug: alkami.wd12.myworkdayjobs.com/alkami/Alkami }
   - { name: "Q2", ats: workday, slug: q2ebanking.wd5.myworkdayjobs.com/q2ebanking/Q2 }
   - { name: "Guidewire", ats: workday, slug: wd5.myworkdaysite.com/guidewire/external }
+  - { name: "Motorola Solutions", ats: workday, slug: motorolasolutions.wd5.myworkdayjobs.com/motorolasolutions/Careers } # added 2026-12-16 (Junior Buyer via Build Submarines); implementation engineer roles, U.S. person OK
   # ECM / BPM / integration / data platforms
   - { name: "Box", ats: greenhouse, slug: boxinc }
   - { name: "Camunda", ats: ashby, slug: camunda }
@@ -206,3 +207,7 @@ companies:
   - { name: "Invisible Technologies", ats: greenhouse, slug: invisibletech }
   - { name: "Snorkel AI", ats: greenhouse, slug: snorkelai }
   - { name: "Metriport", ats: ashby, slug: metriport } # 2026-11-27, Danil: Senior Implementation Engineer seen (skipped: React/Node stack)
+  # --- 2026-12-15: companies Pluto (talentpluto) matched Danil with; added by default ---
+  - { name: "Runlayer", ats: ashby, slug: runlayer } # Forward Deployed Engineer (applied via Pluto 2026-12-09), Deployment Strategist NYC
+  - { name: "Tenex", ats: ashby, slug: tenex } # Forward Deployed Implementation Engineer (Kansas City SOC)
+  - { name: "Monk", ats: ashby, slug: monk } # Forward Deployed Engineer, Solutions Architect (NYC)

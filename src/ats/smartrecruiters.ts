@@ -29,6 +29,7 @@ interface SrPosting {
   releasedDate?: string;
   location?: SrLocation;
   department?: { label?: string };
+  company?: { identifier?: string }; // can differ from the board slug (Veolia: board VeoliaEnvironnementSA, postings under Veolia)
 }
 
 function locationText(l: SrLocation | undefined): string | null {
@@ -55,7 +56,7 @@ export const smartrecruiters: AtsAdapter = {
           title: p.name.trim(),
           location: locationText(p.location),
           remote: p.location?.remote ?? null,
-          url: `https://jobs.smartrecruiters.com/${company}/${p.id}`,
+          url: `https://jobs.smartrecruiters.com/${p.company?.identifier || company}/${p.id}`,
           description: null,
           postedAt: p.releasedDate ?? null,
           department: p.department?.label ?? null,
@@ -67,7 +68,8 @@ export const smartrecruiters: AtsAdapter = {
     return out;
   },
   async fetchDetails(slug, job) {
-    const { company } = parse(slug);
+    // The posting's own company identifier (from its URL) can differ from the board slug; the API answers 400 then.
+    const company = new URL(job.url).pathname.split("/")[1] || parse(slug).company;
     const r = await requestJson<{ postingUrl?: string; jobAd?: { sections?: Record<string, { title?: string; text?: string }> } }>(
       `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(company)}/postings/${encodeURIComponent(job.externalId)}`,
     );
