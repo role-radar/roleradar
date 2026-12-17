@@ -208,6 +208,8 @@ async function main(): Promise<void> {
         if (!/^https?:\/\/\S+$/.test(id ?? "")) throw new Error("usage: prep add <posting url>");
         const m = (await makeStore().listMatches({ limit: 100_000 })).find((x) => x.job.url === id);
         const { item, existing } = enqueuePrep({ matchId: m?.id ?? null, url: id, telegramMessageId: m?.telegramMessageId ?? null });
+        // Queued from the CLI (Claude's batches): show it on the alert at once, as the bot's own button does.
+        if (!existing) await prepButton(tg, item, "📦 Queued");
         console.log(existing ? `already ${item.status}: ${item.id}` : `queued ${item.id}`);
       } else if (sub === "claim") {
         const lease = Number(args.find((a) => a.startsWith("--lease-min="))?.split("=")[1] ?? 180);

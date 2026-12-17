@@ -139,6 +139,7 @@ companies:
   - { name: "Alkami", ats: workday, slug: alkami.wd12.myworkdayjobs.com/alkami/Alkami }
   - { name: "Q2", ats: workday, slug: q2ebanking.wd5.myworkdayjobs.com/q2ebanking/Q2 }
   - { name: "Guidewire", ats: workday, slug: wd5.myworkdaysite.com/guidewire/external }
+  - { name: "Capital One", ats: workday, slug: capitalone.wd12.myworkdayjobs.com/capitalone/Capital_One } # added 2026-12-16 (Integration Engineer 4, Danil applied directly)
   - { name: "Motorola Solutions", ats: workday, slug: motorolasolutions.wd5.myworkdayjobs.com/motorolasolutions/Careers } # added 2026-12-16 (Junior Buyer via Build Submarines); implementation engineer roles, U.S. person OK
   # ECM / BPM / integration / data platforms
   - { name: "Box", ats: greenhouse, slug: boxinc }

@@ -70,6 +70,9 @@ tracks:
       - "\\bdeployed architect\\b"
       - "\\b(business )?automation (engineer|specialist|developer)\\b"
       - "\\btechnical (architect|specialist)\\b"
+      # 2026-12-16 (Danil): delivery and deployment leads, the first row of his target-role list; Technical Delivery Lead was his Sber title
+      - "\\btechnical delivery (lead|manager)\\b"
+      - "\\bdeployment (lead|manager)\\b"
     excludeRegex:
       # "Post Sales Engineer" is post-sale delivery, keep it
       - "(?<!post[- ]?)\\bsales (engineer|development)\\b"
