@@ -212,3 +212,4 @@ companies:
   - { name: "Runlayer", ats: ashby, slug: runlayer } # Forward Deployed Engineer (applied via Pluto 2026-12-09), Deployment Strategist NYC
   - { name: "Tenex", ats: ashby, slug: tenex } # Forward Deployed Implementation Engineer (Kansas City SOC)
   - { name: "Monk", ats: ashby, slug: monk } # Forward Deployed Engineer, Solutions Architect (NYC)
+  - { name: "Squint", ats: ashby, slug: squint.ai } # Deployment Engineer SF on-site (found via LinkedIn 2026-12-21)
