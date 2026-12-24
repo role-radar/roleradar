@@ -95,7 +95,7 @@ companies:
   - { name: "Appian", ats: greenhouse, slug: appian }
   - { name: "Pure Storage", ats: greenhouse, slug: purestorage }
   - { name: "Commvault", ats: greenhouse, slug: commvault }
-  - { name: "Cribl", ats: greenhouse, slug: cribl }
+  - { name: "Cribl", ats: ashby, slug: cribl } # 2026-12-24: moved off Greenhouse (404 every cycle)
   - { name: "Honeycomb", ats: greenhouse, slug: honeycomb }
   - { name: "Fivetran", ats: greenhouse, slug: fivetran }
   - { name: "Airbyte", ats: ashby, slug: airbyte }
@@ -213,3 +213,5 @@ companies:
   - { name: "Tenex", ats: ashby, slug: tenex } # Forward Deployed Implementation Engineer (Kansas City SOC)
   - { name: "Monk", ats: ashby, slug: monk } # Forward Deployed Engineer, Solutions Architect (NYC)
   - { name: "Squint", ats: ashby, slug: squint.ai } # Deployment Engineer SF on-site (found via LinkedIn 2026-12-21)
+  - { name: "YouVersion (Life.Church)", ats: lever, slug: life } # Bible App; Senior AI Engineer contract offered via recruiter InMail 2026-12-22
+  - { name: "LightSage", ats: ashby, slug: lightsage } # tests how AI coding agents recommend dev tools; Founding Engineer via recruiter InMail 2026-12-23

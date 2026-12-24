@@ -2,12 +2,17 @@ import type { MatchRow } from "../store/types.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export function formatMatch(m: MatchRow): string {
+/**
+ * `history`: other postings of the same company already marked applied (Danil 2026-12-24 queued a package at
+ * CoreWeave without remembering an earlier process there).
+ */
+export function formatMatch(m: MatchRow, history: string[] = []): string {
   const j = m.job;
   const lines = [
     `<b>${esc(j.title)}</b> · ${esc(m.company.name)}`,
     [j.location, j.remote ? "remote" : null, j.compensation].filter(Boolean).map((x) => esc(String(x))).join(" · "),
   ];
+  if (history.length) lines.push(`📌 Already applied here: ${esc(history.slice(0, 3).join("; "))}`);
   if (m.company.source === "discovery") lines.push("🛰 New company from the wide search");
   if (m.trackKey === "skills") lines.push("🧩 Matched by skills: the title is outside the tracks");
   if (m.score != null) lines.push(`Score <b>${m.score}/10</b> · track ${esc(m.trackKey)}`);
@@ -56,21 +61,44 @@ export class Telegram {
     private chatId: string,
   ) {}
 
-  private async call<T>(method: string, body: unknown): Promise<T> {
-    const res = await fetch(`https://api.telegram.org/bot${this.token}/${method}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = (await res.json()) as { ok: boolean; result: T; description?: string };
-    if (!data.ok) throw new Error(`telegram ${method}: ${data.description}`);
-    return data.result;
+  /**
+   * One Bot API call with a time limit and retries. The VPS loses the route to api.telegram.org every few minutes
+   * (ETIMEDOUT in the bot log, 2026-12-24), and one failed sendMessage used to abort the whole poll cycle and lose
+   * the alert. Network errors, 429 and 5xx are retried; other API errors ("message is not modified", a deleted
+   * message) are final. A retried send can rarely arrive twice, which beats not arriving.
+   */
+  private async call<T>(method: string, body: unknown, opts: { timeoutMs?: number; attempts?: number } = {}): Promise<T> {
+    const attempts = opts.attempts ?? 4;
+    let last: unknown;
+    for (let i = 0; i < attempts; i++) {
+      if (i) await new Promise((r) => setTimeout(r, Math.min(2000 * 2 ** (i - 1), 15_000)));
+      let res: Response;
+      try {
+        res = await fetch(`https://api.telegram.org/bot${this.token}/${method}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(opts.timeoutMs ?? 20_000),
+        });
+      } catch (e) {
+        last = e; // network error or timeout
+        continue;
+      }
+      const data = (await res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}` }))) as {
+        ok: boolean; result: T; description?: string; parameters?: { retry_after?: number };
+      };
+      if (data.ok) return data.result;
+      last = new Error(`telegram ${method}: ${data.description}`);
+      if (res.status === 429) await new Promise((r) => setTimeout(r, Math.min((data.parameters?.retry_after ?? 3) * 1000, 30_000)));
+      else if (res.status < 500) throw last;
+    }
+    throw last instanceof Error ? last : new Error(`telegram ${method}: ${String(last)}`);
   }
 
-  async sendMatch(m: MatchRow): Promise<number> {
+  async sendMatch(m: MatchRow, history: string[] = []): Promise<number> {
     const r = await this.call<{ message_id: number }>("sendMessage", {
       chat_id: this.chatId,
-      text: formatMatch(m),
+      text: formatMatch(m, history),
       parse_mode: "HTML",
       link_preview_options: { is_disabled: true },
       reply_markup: { inline_keyboard: matchKeyboard(m.id) },
@@ -107,7 +135,8 @@ export class Telegram {
   }
 
   async getUpdates(offset: number, timeoutSec = 30): Promise<TgUpdate[]> {
-    return this.call<TgUpdate[]>("getUpdates", { offset, timeout: timeoutSec, allowed_updates: ["callback_query", "message"] });
+    // Long poll: the server holds the request up to timeoutSec; the bot loop does its own retrying.
+    return this.call<TgUpdate[]>("getUpdates", { offset, timeout: timeoutSec, allowed_updates: ["callback_query", "message"] }, { timeoutMs: (timeoutSec + 15) * 1000, attempts: 1 });
   }
 }
 

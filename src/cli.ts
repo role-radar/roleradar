@@ -1,11 +1,13 @@
 #!/usr/bin/env tsx
-import { loadEnv, loadTracksFile, loadCompaniesFile } from "./config.js";
+import { ROOT, loadEnv, loadTracksFile, loadCompaniesFile } from "./config.js";
 import { getAdapter } from "./ats/index.js";
 import { matchTracks, titleCandidate } from "./filter.js";
 import { enrichJob } from "./core/enrich.js";
 import { runBacklog } from "./core/backlog.js";
-import { FileStore } from "./store/file.js";
-import { makeStore, SupabaseStore } from "./store/index.js";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { gzipSync } from "node:zlib";
+import { isLocalStore, makeStore, SqliteStore, SupabaseStore } from "./store/index.js";
 import { runCycle } from "./core/poll.js";
 import { probe } from "./probe.js";
 import { Telegram, formatMatch, keyboardFor } from "./notify/telegram.js";
@@ -46,6 +48,8 @@ const help = `roleradar
   prep mark <application id> <applied|skipped|sent>
                                             Job_US tracker status -> the alert's match and its buttons
   buttons [--dry]                           redraw the buttons of every alert from the stored status
+  migrate:sqlite [state.json]               one-off: import the JSON file store into data/roleradar.db (stop poll + bot first)
+  backup [--keep=7]                         consistent gzip copy of data/roleradar.db into data/backups/
 `;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -121,6 +125,8 @@ async function main(): Promise<void> {
       console.log(`\n${res.ok}/${res.companies} boards ok, ${res.jobsSeen} open, ${res.jobsNew} new, ${res.matched.length} matched, ${res.matched.filter((m) => m.sent).length} sent`);
       for (const m of res.matched) console.log(`  [${m.track}${m.score != null ? ` ${m.score}/10` : ""}${m.sent ? " ✉" : ""}] ${m.company.name}: ${m.job.title} (${m.job.location ?? "?"})`);
       if (res.failed.length) console.log(`failed: ${res.failed.map((f) => `${f.company} (${f.error})`).join("; ")}`);
+      if (res.resent || res.unsent) console.log(`outbox: ${res.resent} resent, ${res.unsent} still unsent`);
+      if (res.jobErrors.length) console.log(`posting errors: ${res.jobErrors.join("; ")}`);
       break;
     }
     case "matches": {
@@ -139,7 +145,7 @@ async function main(): Promise<void> {
     }
     case "backlog": {
       const store = makeStore();
-      if (!(store instanceof FileStore)) throw new Error("backlog needs STORE=file");
+      if (!isLocalStore(store)) throw new Error("backlog needs STORE=sqlite or STORE=file");
       const num = (name: string, d: number) => Number(args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? d);
       const dry = args.includes("--dry");
       const maxAge = args.find((a) => a.startsWith("--max-age-days="));
@@ -258,6 +264,43 @@ async function main(): Promise<void> {
         const item = retryPrep(id);
         console.log(item ? `queued ${item.id}` : `no failed item ${id}`);
       } else console.log(help);
+      break;
+    }
+    case "migrate:sqlite": {
+      const from = resolve(args[0] ?? resolve(ROOT, "data/state.json"));
+      const to = resolve(ROOT, "data/roleradar.db");
+      if (existsSync(to)) throw new Error(`${to} exists: move it away to import again`);
+      const state = JSON.parse(readFileSync(from, "utf8"));
+      const tmp = `${to}.import`;
+      for (const f of [tmp, `${tmp}-wal`, `${tmp}-shm`]) rmSync(f, { force: true });
+      const db = new SqliteStore(tmp, { syncCompanies: false });
+      const r = db.importState(state);
+      const counts = db.counts();
+      const sample = (await db.listMatches({ limit: 3 })).map((m) => `${m.score} ${m.company.name}: ${m.job.title}`);
+      db.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+      db.close();
+      renameSync(tmp, to);
+      console.log(`imported ${JSON.stringify(r)}`);
+      console.log(`in the database ${JSON.stringify(counts)}; source had ${state.companies.length} companies, ${state.jobs.length} jobs, ${state.matches.length} matches`);
+      console.log(`top matches: ${sample.join(" | ")}`);
+      console.log(`size ${(statSync(to).size / 1e6).toFixed(1)} MB (state.json ${(statSync(from).size / 1e6).toFixed(1)} MB)`);
+      break;
+    }
+    case "backup": {
+      const keep = Number(args.find((a) => a.startsWith("--keep="))?.split("=")[1] ?? 7);
+      const store = makeStore();
+      if (!(store instanceof SqliteStore)) throw new Error("backup needs STORE=sqlite");
+      const dir = resolve(ROOT, "data/backups");
+      mkdirSync(dir, { recursive: true });
+      const day = new Date().toISOString().slice(0, 10);
+      const raw = resolve(dir, `roleradar-${day}.db`);
+      rmSync(raw, { force: true });
+      store.backupTo(raw);
+      writeFileSync(`${raw}.gz`, gzipSync(readFileSync(raw)));
+      rmSync(raw);
+      const old = readdirSync(dir).filter((f) => /^roleradar-\d{4}-\d{2}-\d{2}\.db\.gz$/.test(f)).sort();
+      for (const f of old.slice(0, Math.max(0, old.length - keep))) rmSync(resolve(dir, f));
+      console.log(`backup ${raw}.gz ${(statSync(`${raw}.gz`).size / 1e6).toFixed(1)} MB, kept ${Math.min(old.length, keep)}`);
       break;
     }
     default:

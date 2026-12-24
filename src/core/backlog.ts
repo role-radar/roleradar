@@ -1,6 +1,6 @@
 import { getAdapter } from "../ats/index.js";
 import { matchTracks, titleCandidate } from "../filter.js";
-import type { FileStore } from "../store/file.js";
+import type { LocalStore } from "../store/types.js";
 import type { MatchRow } from "../store/types.js";
 import type { Track } from "../types.js";
 import { enrichJob } from "./enrich.js";
@@ -13,7 +13,7 @@ import { Telegram } from "../notify/telegram.js";
  * Telegram. Matches what fits, scores unscored matches, then sends the best as normal alerts (with buttons)
  * and the rest that pass the threshold as one summary. Already sent, applied or skipped matches are left alone.
  *
- * File store only. Stop the poll timer and the bot while it runs: they write the same state file.
+ * Local stores only (SQLite on the VPS, or the JSON file). With the JSON file, stop the poll timer and the bot first.
  */
 export interface BacklogOptions {
   notify: Telegram | null; // null = dry run, nothing sent and statuses untouched
@@ -35,7 +35,7 @@ export interface BacklogResult {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export async function runBacklog(store: FileStore, opts: BacklogOptions): Promise<BacklogResult> {
+export async function runBacklog(store: LocalStore, opts: BacklogOptions): Promise<BacklogResult> {
   const log = opts.log ?? (() => {});
   const tracks = await store.getTracks();
   const byKey = new Map<string, Track>(tracks.map((t) => [t.key, t]));
@@ -60,7 +60,8 @@ export async function runBacklog(store: FileStore, opts: BacklogOptions): Promis
         let found = 0;
         for (const job of store.openJobs(c.id)) {
           const r = raw.get(job.externalId);
-          if (r?.description && !job.description) job.description = r.description; // the file drops unmatched descriptions
+          const stored = job.description;
+          if (r?.description && !job.description) job.description = r.description; // stores drop unmatched descriptions
           const existing = store.matchForJob(job.id);
           if (existing && existing.status !== "watched") continue; // already in Telegram or decided
           if (existing && existing.score != null) continue; // scored (and summarized) by an earlier backlog run
@@ -70,6 +71,7 @@ export async function runBacklog(store: FileStore, opts: BacklogOptions): Promis
             if (!Number.isFinite(t) || Date.now() - t > opts.maxAgeDays * 86_400_000) continue;
           }
           await enrichJob(c, job);
+          if (job.description !== stored) await store.saveJob(job); // it may match below: keep its description
           const hits = matchTracks(job, tracks).filter((t) => t.mode === "active");
           if (!hits.length) continue;
           let m = existing;

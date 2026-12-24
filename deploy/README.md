@@ -9,7 +9,7 @@ ssh NL 'bash /opt/roleradar/deploy/install.sh'
 ```
 
 `.env` and `config/resume.md` are git-ignored but ARE synced by rsync (they live in the working copy).
-`.env` on the VPS needs: `STORE=file`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, optionally `ANTHROPIC_API_KEY` and `HEALTHCHECK_URL` (healthchecks.io ping URL for the watchdog).
+`.env` on the VPS needs: `STORE=sqlite` (data/roleradar.db; since 2026-12-24, `file` was the JSON store), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, optionally `ANTHROPIC_API_KEY` and `HEALTHCHECK_URL` (healthchecks.io ping URL for the watchdog).
 
 - `roleradar-poll.timer` runs one cycle every 15 min; the first cycle stores a baseline and sends nothing.
 - `roleradar-digest.timer` sends a morning digest (last 24h) at 07:30 Belgrade.

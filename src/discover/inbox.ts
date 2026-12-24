@@ -5,8 +5,7 @@ import type { AtsType, RawJob } from "../types.js";
 
 /**
  * Hand-off from the sweep to the poll: scored postings that pass their track's threshold, found on boards
- * outside companies.yaml. The poll is the only writer of state.json besides the bot, so the sweep never
- * touches it; each poll cycle takes a few items from here, stores them and sends the alerts.
+ * outside companies.yaml. The sweep never writes the store (data/roleradar.db); the poll does it: each poll cycle takes a few items from here, stores them and sends the alerts.
  */
 export interface InboxItem {
   company: { name: string; ats: AtsType; slug: string };

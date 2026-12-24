@@ -27,4 +27,21 @@ export interface Store {
   updateMatch(matchId: string, patch: Partial<Pick<MatchRow, "score" | "reasons" | "status" | "sentAt" | "telegramMessageId">>): Promise<void>;
   listMatches(opts?: { status?: Match["status"][]; since?: string; limit?: number }): Promise<MatchRow[]>;
   logRun(run: PollRun): Promise<void>;
+  /** Persist details filled in after upsert (Workday / SmartRecruiters descriptions, full location, canonical URL). */
+  saveJob?(job: Job): Promise<void>;
+}
+
+/**
+ * Stores on the VPS disk (JSON file, SQLite): they also hold the wide-search postings and serve `backlog`.
+ * Jobs from `openJobs` must be passed to `saveJob` after changing them.
+ */
+export interface LocalStore extends Store {
+  addDiscoveredJob(c: { name: string; ats: Company["ats"]; slug: string }, r: RawJob): Promise<{ company: Company; job: Job } | null>;
+  openJobs(companyId: string): Job[];
+  matchForJob(jobId: string): MatchRow | null;
+  saveJob(job: Job): Promise<void>;
+}
+
+export function isLocalStore(s: Store): s is LocalStore {
+  return typeof (s as Partial<LocalStore>).addDiscoveredJob === "function";
 }

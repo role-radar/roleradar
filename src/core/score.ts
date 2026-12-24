@@ -66,7 +66,10 @@ export async function scoreMatch(job: Job, company: Company, track: Track): Prom
   const resume = track.resumeText ?? loadDefaultResume();
   if (!scoringEnabled() || !resume) return null;
   const description = (job.description ?? "").slice(0, 12_000);
-  const prompt = `You are screening job postings for one specific candidate. Be strict and honest: the candidate has NO own production coding experience (builds with AI assistance), strong 2011–2021 enterprise L3 operations/middleware background, and recent implementation/automation work at a small US startup. Rate how likely this candidate passes the resume screen AND the first technical conversation for this posting.
+  // Everything about the candidate lives in the resume (config/resume.md), not here: its "Screening facts" block
+  // settles work authorization, location, degree, domains and coding (2026-12-24, after false gaps such as
+  // "no CS degree", "no banking experience" and "work authorization unclear" from facts the prompt did not carry).
+  const prompt = `You are screening job postings for one specific candidate, described in the resume below. Be honest and realistic, neither generous nor harsh. If the resume has a "Screening facts" section, it is authoritative: never list a gap that it contradicts. Rate how likely this candidate passes the resume screen AND the first technical conversation for this posting.
 
 Return ONLY a single JSON object, no markdown, no commentary: {"score": 1-10, "fit": ["<=12 words", ...max 3], "gaps": ["<=12 words", ...max 3], "title_normalized": "<short role family>"}.
 Scale: 9-10 = near-perfect match, 7-8 = strong, 5-6 = plausible with a good story, 3-4 = long shot, 1-2 = wrong role.
@@ -85,8 +88,12 @@ ${description}
     const json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as {
       score: number; fit: string[]; gaps: string[]; title_normalized: string;
     };
-    const score = Math.min(10, Math.max(1, Math.round(Number(json.score))));
-    return { score, fit: json.fit ?? [], gaps: json.gaps ?? [], titleNormalized: json.title_normalized ?? job.title };
+    // "7/10" or "high" would give NaN, and a NaN score fails every threshold check silently.
+    const raw = typeof json.score === "string" ? parseFloat(json.score) : Number(json.score);
+    if (!Number.isFinite(raw)) throw new Error(`score is not a number: ${JSON.stringify(json.score)}`);
+    const score = Math.min(10, Math.max(1, Math.round(raw)));
+    const list = (x: unknown) => (Array.isArray(x) ? x.map(String) : []);
+    return { score, fit: list(json.fit), gaps: list(json.gaps), titleNormalized: json.title_normalized ?? job.title };
   } catch (e) {
     console.error(`[score] ${company.name} / ${job.title}: ${e instanceof Error ? e.message : e}; raw(${text.length}): ${text.slice(0, 300).replace(/\n/g, " ")}`);
     return null;

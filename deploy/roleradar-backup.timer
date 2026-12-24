@@ -1,0 +1,9 @@
+[Unit]
+Description=RoleRadar: database backup every night at 04:10 Belgrade
+
+[Timer]
+OnCalendar=*-*-* 04:10:00 Europe/Belgrade
+Persistent=true
+
+[Install]
+WantedBy=timers.target

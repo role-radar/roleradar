@@ -1,12 +1,12 @@
 import { getAdapter } from "../ats/index.js";
 import { matchCandidate, matchTracks } from "../filter.js";
 import { enrichJob } from "./enrich.js";
-import type { Store, MatchRow } from "../store/index.js";
+import { isLocalStore, type LocalStore, type Store, type MatchRow } from "../store/index.js";
 import type { Company, Job, PollRun, Track } from "../types.js";
 import { scoreMatch, scoringEnabled } from "./score.js";
 import { Telegram } from "../notify/telegram.js";
-import { FileStore } from "../store/file.js";
 import { takeInbox } from "../discover/inbox.js";
+import { writeHealth } from "./health.js";
 
 export interface CycleResult {
   companies: number;
@@ -17,6 +17,12 @@ export interface CycleResult {
   matched: { track: string; job: Job; company: Company; score: number | null; sent: boolean }[];
   /** Postings from the wide search (sweep inbox) stored and sent in this cycle. */
   discovered: number;
+  /** Alerts that passed their track but had not reached Telegram, sent again in this cycle. */
+  resent: number;
+  /** Alerts still not sent at the end of the cycle (Telegram unreachable); the next cycle tries again. */
+  unsent: number;
+  /** Errors handling single postings (the cycle goes on). */
+  jobErrors: string[];
 }
 
 export interface CycleOptions {
@@ -51,8 +57,14 @@ export async function runCycle(store: Store, opts: CycleOptions = {}): Promise<C
   const log = opts.log ?? (() => {});
   const companies = await store.listCompanies(true);
   const tracks = await store.getTracks();
-  const result: CycleResult = { companies: companies.length, ok: 0, failed: [], jobsSeen: 0, jobsNew: 0, matched: [], discovered: 0 };
-  if (opts.notify && store instanceof FileStore) await deliverDiscovered(store, tracks, opts.notify, result, log);
+  const result: CycleResult = { companies: companies.length, ok: 0, failed: [], jobsSeen: 0, jobsNew: 0, matched: [], discovered: 0, resent: 0, unsent: 0, jobErrors: [] };
+  if (opts.notify) await resendUnsent(store, tracks, opts.notify, result, log);
+  if (opts.notify && isLocalStore(store)) {
+    await deliverDiscovered(store, tracks, opts.notify, result, log).catch((e) => {
+      result.jobErrors.push(`wide search delivery: ${e instanceof Error ? e.message : e}`);
+      log(`✗ wide search delivery: ${e instanceof Error ? e.message : e}`);
+    });
+  }
 
   const queue = [...companies];
   const workers = Array.from({ length: opts.concurrency ?? 6 }, async () => {
@@ -77,12 +89,67 @@ export async function runCycle(store: Store, opts: CycleOptions = {}): Promise<C
         continue;
       }
       result.jobsNew += created.length;
-      log(`✓ ${c.name}: ${run.jobsSeen} open, ${created.length} new`);
-      for (const job of created) await handleNewJob(store, c, job, tracks, opts, result);
+      // Only boards with news: 190 "0 new" lines a cycle pushed the volatile journal down to about a day.
+      if (created.length) log(`✓ ${c.name}: ${run.jobsSeen} open, ${created.length} new`);
+      for (const job of created) {
+        // One posting must not take the cycle down: its match stays unsent and the next cycle's outbox retries it.
+        await handleNewJob(store, c, job, tracks, opts, result).catch((e) => {
+          const msg = `${c.name} / ${job.title}: ${e instanceof Error ? e.message : e}`;
+          result.jobErrors.push(msg);
+          log(`✗ ${msg}`);
+        });
+      }
     }
   });
   await Promise.all(workers);
+  if (opts.notify) {
+    const pending = await unsentMatches(store, tracks);
+    result.unsent = pending.length;
+    const oldest = pending.reduce<string | null>((a, m) => (!a || m.job.firstSeenAt < a ? m.job.firstSeenAt : a), null);
+    writeHealth({ cycleAt: new Date().toISOString(), unsent: pending.length, oldestUnsentAt: oldest, jobErrors: result.jobErrors.length, boardsFailed: result.failed.length });
+  }
   return result;
+}
+
+/** Titles of the company's other postings already marked applied, for the 📌 line on a new alert. */
+async function companyHistory(store: Store, m: Pick<MatchRow, "id" | "company">): Promise<string[]> {
+  const name = m.company.name.toLowerCase();
+  return (await store.listMatches({ status: ["applied"], limit: 100_000 }))
+    .filter((x) => x.id !== m.id && x.company.name.toLowerCase() === name)
+    .map((x) => x.job.title);
+}
+
+/** How far back the outbox looks: older unsent alerts are stale (and the November backlog left some on purpose). */
+const OUTBOX_DAYS = 21;
+const OUTBOX_PER_CYCLE = 10;
+
+/**
+ * Matches that should have reached Telegram and did not: an active track, a score at or above its threshold
+ * (or no score, which the poll also sends), status still "new", no message id, the posting open and recent.
+ */
+export async function unsentMatches(store: Store, tracks: Track[]): Promise<MatchRow[]> {
+  const byKey = new Map(tracks.map((t) => [t.key, t]));
+  const since = new Date(Date.now() - OUTBOX_DAYS * 86_400_000).toISOString();
+  return (await store.listMatches({ status: ["new"], since, limit: 100_000 })).filter((m) => {
+    const t = byKey.get(m.trackKey);
+    return t?.mode === "active" && !m.telegramMessageId && !m.job.closedAt && (m.score == null || m.score >= t.scoreThreshold);
+  });
+}
+
+/** Outbox: send what earlier cycles could not (Telegram unreachable, a cycle that crashed between storing and sending). */
+async function resendUnsent(store: Store, tracks: Track[], notify: Telegram, result: CycleResult, log: (m: string) => void): Promise<void> {
+  const pending = (await unsentMatches(store, tracks)).sort((a, b) => a.job.firstSeenAt.localeCompare(b.job.firstSeenAt));
+  for (const m of pending.slice(0, OUTBOX_PER_CYCLE)) {
+    try {
+      const messageId = await notify.sendMatch(m, await companyHistory(store, m));
+      await store.updateMatch(m.id, { status: "sent", sentAt: new Date().toISOString(), telegramMessageId: messageId });
+      result.resent++;
+      log(`↻ resent: ${m.company.name}: ${m.job.title}`);
+    } catch (e) {
+      log(`✗ outbox: ${m.company.name}: ${m.job.title}: ${e instanceof Error ? e.message : e}`);
+      return; // Telegram is down: stop here, the next cycle retries
+    }
+  }
 }
 
 /**
@@ -90,7 +157,7 @@ export async function runCycle(store: Store, opts: CycleOptions = {}): Promise<C
  * the alerts. A few per cycle (SWEEP_ALERTS_PER_CYCLE, default 6) so a big first sweep arrives as a trickle;
  * the rest wait in the inbox for the next cycles.
  */
-async function deliverDiscovered(store: FileStore, tracks: Track[], notify: Telegram, result: CycleResult, log: (m: string) => void): Promise<void> {
+async function deliverDiscovered(store: LocalStore, tracks: Track[], notify: Telegram, result: CycleResult, log: (m: string) => void): Promise<void> {
   const items = takeInbox(Number(process.env.SWEEP_ALERTS_PER_CYCLE ?? 6));
   for (const it of items) {
     const added = await store.addDiscoveredJob(it.company, it.job);
@@ -100,8 +167,14 @@ async function deliverDiscovered(store: FileStore, tracks: Track[], notify: Tele
     if (!match || !track) continue;
     const reasons = { fit: it.skills?.length ? [`skills: ${it.skills.join(", ")}`, ...it.fit].slice(0, 3) : it.fit, gaps: it.gaps };
     await store.updateMatch(match.id, { score: it.score, reasons });
-    const messageId = await notify.sendMatch({ ...match, score: it.score, reasons });
-    await store.updateMatch(match.id, { status: "sent", sentAt: new Date().toISOString(), telegramMessageId: messageId });
+    try {
+      const messageId = await notify.sendMatch({ ...match, score: it.score, reasons }, await companyHistory(store, match));
+      await store.updateMatch(match.id, { status: "sent", sentAt: new Date().toISOString(), telegramMessageId: messageId });
+    } catch (e) {
+      // Stored and scored: the outbox of the next cycle sends it. Keep going so the other taken items are stored too.
+      result.jobErrors.push(`wide search: ${added.company.name} / ${added.job.title}: ${e instanceof Error ? e.message : e}`);
+      continue;
+    }
     result.discovered++;
     result.matched.push({ track: it.trackKey, job: added.job, company: added.company, score: it.score, sent: true });
   }
@@ -112,7 +185,9 @@ async function handleNewJob(store: Store, company: Company, job: Job, tracks: Tr
   // Title fits a track, or the description is known and the skills track may match it (Workday titles outside
   // every track are not fetched per posting: too many requests for a long shot).
   if (!matchCandidate(job, tracks)) return;
+  const hadDetails = !!job.description;
   await enrichJob(company, job); // Workday / SmartRecruiters: description and full location come per posting
+  if (!hadDetails && job.description) await store.saveJob?.(job);
   const hits = matchTracks(job, tracks);
   if (!hits.length) return;
   // Prefer an active track when several match; one match per job.
@@ -130,7 +205,7 @@ async function handleNewJob(store: Store, company: Company, job: Job, tracks: Tr
   const passes = row.score == null || row.score >= track.scoreThreshold;
   let sent = false;
   if (track.mode === "active" && passes && opts.notify) {
-    const messageId = await opts.notify.sendMatch(row);
+    const messageId = await opts.notify.sendMatch(row, await companyHistory(store, row));
     await store.updateMatch(match.id, { status: "sent", sentAt: new Date().toISOString(), telegramMessageId: messageId });
     sent = true;
   }

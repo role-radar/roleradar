@@ -35,6 +35,18 @@ else
 fi
 systemctl is-active -q roleradar-poll.timer || problems+=("roleradar-poll.timer is not active")
 
+# 2b. A cycle that crashed since the last check (one failed run used to go unnoticed between good ones).
+journalctl -u roleradar-poll --since "-11min" -g "Failed with result" -q --no-pager 2>/dev/null | grep -q . \
+  && problems+=("a poll cycle failed in the last 10 min: journalctl -u roleradar-poll")
+
+# 2c. Alerts that passed their track but did not reach Telegram, and postings the cycle could not handle
+#     (data/health.json, written at the end of every cycle by src/core/health.ts).
+if [[ -f "$APP/data/health.json" ]]; then
+  read -r unsent jerr < <(python3 -c 'import json,sys; h=json.load(open(sys.argv[1])); print(h.get("unsent",0), h.get("jobErrors",0))' "$APP/data/health.json" 2>/dev/null || echo "0 0")
+  (( unsent > 0 )) && problems+=("$unsent alert(s) passed the score but are not in Telegram yet (outbox retries every cycle)")
+  (( jerr > 0 )) && problems+=("last poll cycle skipped $jerr posting(s) on errors: journalctl -u roleradar-poll | grep '✗'")
+fi
+
 # 3. Bot alive and not in a restart loop.
 if ! systemctl is-active -q roleradar-bot; then
   problems+=("roleradar-bot is $(systemctl is-active roleradar-bot)")
@@ -43,6 +55,12 @@ else
   prev=$(cat "$STATE_DIR/bot_restarts" 2>/dev/null || echo "$n")
   echo "$n" >"$STATE_DIR/bot_restarts"
   (( n - prev >= 3 )) && problems+=("roleradar-bot restarted $((n - prev)) times in 10 min")
+fi
+
+# 3b. SQLite database backup from the last two days (roleradar-backup.timer, nightly).
+if grep -qE '^[[:space:]]*STORE[[:space:]]*=[[:space:]]*sqlite' "$APP/.env"; then
+  [[ -n "$(find "$APP/data/backups" -name 'roleradar-*.db.gz' -mtime -2 2>/dev/null | head -1)" ]] \
+    || problems+=("no database backup in the last 2 days: systemctl status roleradar-backup")
 fi
 
 # 4. Disk.

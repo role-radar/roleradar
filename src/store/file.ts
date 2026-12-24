@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Company, Job, Match, PollRun, RawJob, Track } from "../types.js";
-import type { MatchRow, Store, UpsertResult } from "./types.js";
+import type { LocalStore, MatchRow, UpsertResult } from "./types.js";
 import { ROOT, loadCompaniesFile, loadTracksFile } from "../config.js";
 
 interface State {
@@ -12,11 +12,15 @@ interface State {
   runs: PollRun[];
 }
 
-/** JSON-file store for local development. Not for concurrent writers. */
-export class FileStore implements Store {
+/** JSON-file store for local development. Not for concurrent writers: the VPS uses SqliteStore (2026-12-24). */
+export class FileStore implements LocalStore {
   private state: State;
   constructor(private file = resolve(ROOT, "data/state.json")) {
     mkdirSync(resolve(file, ".."), { recursive: true });
+    // 2026-12-24: a deploy that brought back STORE=file started this store on a missing state.json next to the
+    // SQLite database: an empty state would have made every board a silent baseline. Refuse instead.
+    if (!existsSync(file) && existsSync(resolve(file, "..", "roleradar.db")))
+      throw new Error("STORE=file, but data/roleradar.db exists and data/state.json does not: set STORE=sqlite in .env (the laptop copy, rsync deploys it)");
     this.state = existsSync(file)
       ? (JSON.parse(readFileSync(file, "utf8")) as State)
       : { companies: [], jobs: [], matches: [], runs: [] };
@@ -47,7 +51,9 @@ export class FileStore implements Store {
       ...this.state,
       jobs: this.state.jobs.map((j) => (matched.has(j.id) || !j.description ? j : { ...j, description: null })),
     };
-    const tmp = `${this.file}.tmp`;
+    // Per-process temp name: poll, bot and ssh CLI calls write this file, and a shared "state.json.tmp" let one
+    // process rename another's half-written file (ENOENT on 2026-12-23).
+    const tmp = `${this.file}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(slim));
     renameSync(tmp, this.file);
   }
@@ -156,6 +162,9 @@ export class FileStore implements Store {
     this.save();
     return { company, job };
   }
+
+  /** Jobs here are live objects: changes are written with the next save. */
+  async saveJob(): Promise<void> {}
 
   /** Open jobs of one company, as live objects (mutations are saved with the next write). For `backlog`. */
   openJobs(companyId: string): Job[] {

@@ -99,6 +99,12 @@ export function enqueuePrep(req: { matchId: string | null; url: string; telegram
 export function claimPrep(leaseMs: number): PrepItem | null {
   return withLock((items) => {
     const now = Date.now();
+    // A running item whose lease ran out with no attempts left would stay "Preparing…" forever: fail it.
+    for (const x of items) {
+      if (x.status === "running" && x.claimedAt && now - Date.parse(x.claimedAt) > leaseMs && x.attempts >= MAX_ATTEMPTS) {
+        Object.assign(x, { status: "failed", finishedAt: new Date(now).toISOString(), error: `the worker stopped answering after ${x.attempts} attempts` });
+      }
+    }
     const item = items.find(
       (x) =>
         (x.status === "queued" || (x.status === "running" && x.claimedAt && now - Date.parse(x.claimedAt) > leaseMs)) &&

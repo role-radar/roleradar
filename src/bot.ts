@@ -1,4 +1,4 @@
-import { makeStore, type Store } from "./store/index.js";
+import { FileStore, makeStore, type Store } from "./store/index.js";
 import { buildDigest } from "./core/digest.js";
 import { doneKeyboard, matchKeyboard, type Telegram, type TgUpdate } from "./notify/telegram.js";
 import { addPrepNote, enqueuePrep, listPrep, retryPrep, type NoteAction, type PrepItem } from "./prep/queue.js";
@@ -131,9 +131,9 @@ export async function runBot(store: Store, tg: Telegram): Promise<void> {
       const updates = await tg.getUpdates(offset);
       for (const u of updates) {
         offset = u.update_id + 1;
-        // The file store is a snapshot loaded at construction; the poll timer rewrites the file every
-        // 15 minutes, so re-open it per update instead of answering from (and saving) a stale copy.
-        const fresh = process.env.STORE === "supabase" ? store : makeStore();
+        // The JSON file store is a snapshot loaded at construction, so it is re-opened per update; SQLite and
+        // Supabase read and write single rows and are shared.
+        const fresh = store instanceof FileStore ? makeStore() : store;
         await handleUpdate(fresh, tg, u).catch((e) => console.error("update failed:", e));
       }
     } catch (e) {
