@@ -1,11 +1,11 @@
 [Unit]
-Description=RoleRadar: daily gzip copy of the SQLite database (data/backups, last 7 kept)
+Description=RoleRadar: daily gzip copy of the SQLite database (data/backups, last 30 kept)
 After=network-online.target
 
 [Service]
 Type=oneshot
 User=roleradar
 WorkingDirectory=/opt/roleradar
-ExecStart=/usr/bin/npm run cli --silent -- backup --keep=7
+ExecStart=/usr/bin/npm run cli --silent -- backup --keep=30
 TimeoutStartSec=10min
 Nice=15

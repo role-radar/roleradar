@@ -13,6 +13,7 @@ import { probe } from "./probe.js";
 import { Telegram, formatMatch, keyboardFor } from "./notify/telegram.js";
 import { prepLabel, runBot } from "./bot.js";
 import { buildDigest } from "./core/digest.js";
+import { scoreMatch, scoringEnabled } from "./core/score.js";
 import { claimPrep, enqueuePrep, failPrep, finishPrep, listPrep, releasePrep, retryPrep, setPrepReadyMessage, type PrepItem, type PrepResult } from "./prep/queue.js";
 import { envelopeFor } from "./prep/envelope.js";
 import { discover, loadBoards } from "./discover/boards.js";
@@ -48,6 +49,8 @@ const help = `roleradar
   prep mark <application id> <applied|skipped|sent>
                                             Job_US tracker status -> the alert's match and its buttons
   buttons [--dry]                           redraw the buttons of every alert from the stored status
+  rescore <company name> [--dry]            score the company's matches that never reached Telegram (a board's silent first
+                                            read, a board that moved ATS) and send the ones that pass as alerts
   migrate:sqlite [state.json]               one-off: import the JSON file store into data/roleradar.db (stop poll + bot first)
   backup [--keep=7]                         consistent gzip copy of data/roleradar.db into data/backups/
 `;
@@ -264,6 +267,36 @@ async function main(): Promise<void> {
         const item = retryPrep(id);
         console.log(item ? `queued ${item.id}` : `no failed item ${id}`);
       } else console.log(help);
+      break;
+    }
+    case "rescore": {
+      const name = args.filter((a) => !a.startsWith("--")).join(" ").trim().toLowerCase();
+      if (!name) throw new Error("usage: rescore <company name> [--dry]");
+      if (!scoringEnabled()) throw new Error("no scoring provider configured");
+      const dry = args.includes("--dry");
+      const tg = dry ? null : telegram();
+      const store = makeStore();
+      const tracks = loadTracksFile();
+      const ms = (await store.listMatches({ limit: 100_000 })).filter(
+        (m) => m.company.name.toLowerCase() === name && !m.telegramMessageId && (m.status === "watched" || m.status === "new") && !m.job.closedAt,
+      );
+      let sent = 0;
+      for (const m of ms) {
+        const track = tracks.find((t) => t.key === m.trackKey);
+        if (!track || track.mode === "off") continue;
+        const s = await scoreMatch(m.job, m.company, track);
+        if (!s) { console.log(`  ? ${m.job.title}: scoring failed`); continue; }
+        const reasons = { fit: s.fit, gaps: s.gaps };
+        if (!dry) await store.updateMatch(m.id, { score: s.score, reasons });
+        const pass = track.mode === "active" && s.score >= track.scoreThreshold;
+        console.log(`  ${s.score}/10 ${pass ? "PASS" : "    "} [${track.key}] ${m.job.title} (${m.job.location ?? "?"})`);
+        if (pass && tg) {
+          const messageId = await tg.sendMatch({ ...m, score: s.score, reasons });
+          await store.updateMatch(m.id, { status: "sent", sentAt: new Date().toISOString(), telegramMessageId: messageId });
+          sent++;
+        }
+      }
+      console.log(`${ms.length} unsent matches of "${name}", ${sent} sent${dry ? " (dry: nothing stored or sent)" : ""}`);
       break;
     }
     case "migrate:sqlite": {

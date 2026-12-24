@@ -122,7 +122,10 @@ export class SqliteStore implements LocalStore {
         else ins.run(id, c.name, c.ats, c.slug, c.active ? 1 : 0, c.source);
       }
       const off = this.db.prepare("UPDATE companies SET active = 0 WHERE id = ?");
-      for (const id of gone) off.run(id);
+      // Nobody reads that board any more, so its postings would stay "open" forever (two stale Cribl alerts, 2026-12-24).
+      const closeJobs = this.db.prepare("UPDATE jobs SET closed_at = ? WHERE company_id = ? AND closed_at IS NULL");
+      const now = new Date().toISOString();
+      for (const id of gone) { off.run(id); closeJobs.run(now, id); }
     });
   }
 
